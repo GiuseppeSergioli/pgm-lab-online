@@ -52,7 +52,7 @@ class EndToEndExperimentTests(unittest.TestCase):
             test_fraction=0.20,
             random_seed=42,
             prior_mode="uniform",
-            relative_tolerance=1e-10,
+            tolerance=1e-10,
             automatic_encoding_selection=False,
         )
         results = payload["results"]
@@ -60,8 +60,9 @@ class EndToEndExperimentTests(unittest.TestCase):
         reference = results["c-PGM"]
 
         self.assertEqual(len(y_test), 30)
-        self.assertEqual(reference.representation_dimension, 16)
-        self.assertAlmostEqual(accuracy_score(y_test, reference.predictions), 5 / 6)
+        # amplit appends one component: d_enc = 4 + 1, tensor dimension 5**2.
+        self.assertEqual(reference.representation_dimension, 25)
+        self.assertAlmostEqual(accuracy_score(y_test, reference.predictions), 26 / 30)
         for name in ("k-PGM", "r-PGM"):
             np.testing.assert_array_equal(
                 results[name].predictions, reference.predictions
@@ -77,7 +78,7 @@ class EndToEndExperimentTests(unittest.TestCase):
             test_fraction=0.20,
             random_seed=42,
             prior_mode="uniform",
-            relative_tolerance=1e-10,
+            tolerance=1e-10,
             max_encoded_features=2,
             automatic_encoding_selection=False,
         )
@@ -85,11 +86,11 @@ class EndToEndExperimentTests(unittest.TestCase):
         reference = results["c-PGM"]
 
         self.assertEqual(payload["raw_d"], 4)
-        self.assertEqual(payload["d"], 2)
+        self.assertEqual(payload["d"], 3)
         self.assertEqual(payload["feature_transform"], "PCA train-only 4->2")
         self.assertGreater(payload["explained_variance_ratio"], 0.0)
         self.assertLessEqual(payload["explained_variance_ratio"], 1.0 + 1e-12)
-        self.assertEqual(reference.representation_dimension, 2**3)
+        self.assertEqual(reference.representation_dimension, 3**3)
         for name in ("k-PGM", "r-PGM"):
             np.testing.assert_array_equal(
                 results[name].predictions, reference.predictions
@@ -108,7 +109,7 @@ class EndToEndExperimentTests(unittest.TestCase):
             test_fraction=0.20,
             random_seed=42,
             prior_mode="uniform",
-            relative_tolerance=1e-10,
+            tolerance=1e-10,
             max_encoded_features=None,
             scalable_full_features=True,
             explicit_dimension_limit=10,
@@ -116,7 +117,7 @@ class EndToEndExperimentTests(unittest.TestCase):
         )
 
         self.assertEqual(payload["raw_d"], 4)
-        self.assertEqual(payload["d"], 4)
+        self.assertEqual(payload["d"], 5)
         self.assertEqual(payload["feature_transform"], "feature originali")
         self.assertEqual(payload["execution_mode"], "adattiva_k_o_r")
         self.assertEqual(payload["independent_methods"], ("k-PGM",))
@@ -156,16 +157,16 @@ class EndToEndExperimentTests(unittest.TestCase):
             test_fraction=0.20,
             random_seed=42,
             prior_mode="uniform",
-            relative_tolerance=1e-10,
+            tolerance=1e-10,
         )
         selection = payload["encoding_selection"]
-        self.assertIn(payload["encoding"], {"tensor_l2", "stereographic"})
+        self.assertIn(payload["encoding"], {"amplit", "stereo"})
         self.assertEqual(
             len(selection["candidates"]), 1 + len(DEFAULT_RESCALING_FACTORS)
         )
         self.assertEqual(selection["tuning_samples"], len(payload["y_train"]))
         self.assertEqual(selection["folds"], 3)
-        if payload["encoding"] == "stereographic":
+        if payload["encoding"] == "stereo":
             self.assertIn(payload["rescaling_factor"], DEFAULT_RESCALING_FACTORS)
             self.assertEqual(payload["d"], payload["base_d"] + 1)
         else:
@@ -217,11 +218,11 @@ class EndToEndExperimentTests(unittest.TestCase):
                 copies=2,
                 random_seed=42,
                 prior_mode="uniform",
-                relative_tolerance=1e-10,
+                tolerance=1e-10,
                 tensor_max_encoded_features=4,
                 stereographic_max_encoded_features=4,
             )
-        self.assertEqual(selected["encoding"], "stereographic")
+        self.assertEqual(selected["encoding"], "stereo")
         self.assertEqual(selected["rescaling_factor"], 0.5)
 
         marginal_fold = [
@@ -242,11 +243,11 @@ class EndToEndExperimentTests(unittest.TestCase):
                 copies=2,
                 random_seed=42,
                 prior_mode="uniform",
-                relative_tolerance=1e-10,
+                tolerance=1e-10,
                 tensor_max_encoded_features=4,
                 stereographic_max_encoded_features=4,
             )
-        self.assertEqual(selected["encoding"], "tensor_l2")
+        self.assertEqual(selected["encoding"], "amplit")
         self.assertIsNone(selected["rescaling_factor"])
 
 

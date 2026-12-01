@@ -51,7 +51,7 @@ class ClassifierEquivalenceTests(unittest.TestCase):
                         X_test,
                         copies=copies,
                         prior_mode=prior_mode,
-                        relative_tolerance=1e-11,
+                        tolerance=1e-11,
                     )
 
                     reference = results["c-PGM"]
@@ -78,7 +78,7 @@ class ClassifierEquivalenceTests(unittest.TestCase):
             y_train,
             X_test,
             copies=3,
-            relative_tolerance=1e-11,
+            tolerance=1e-11,
             explicit_dimension_limit=32,
         )
 
@@ -113,7 +113,7 @@ class ClassifierEquivalenceTests(unittest.TestCase):
             y_train,
             X_test,
             copies=3,
-            relative_tolerance=1e-11,
+            tolerance=1e-11,
             explicit_dimension_limit=32,
         )
 

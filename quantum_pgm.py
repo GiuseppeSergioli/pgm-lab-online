@@ -860,7 +860,7 @@ def dilation_npz_bytes(
     encoded_feature_count: int,
     copies: int,
     base_feature_count: int | None = None,
-    encoding: str = "tensor_l2",
+    encoding: str = "amplit",
     rescaling_factor: float | None = None,
 ) -> bytes:
     if dilation.unitary is None:
