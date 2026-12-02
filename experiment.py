@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from math import comb, log
+from math import log
 from typing import Any
 
 import numpy as np
@@ -18,6 +18,7 @@ from sklearn.model_selection import (
 )
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
+from complexity import BACKEND_REDUCED, select_backend
 from data_catalog import load_public_dataset
 from pgm_core import (
     DEFAULT_TOLERANCE,
@@ -137,24 +138,38 @@ def _fastest_exact_validation_accuracy(
     """Evaluate one exact PGM representation, choosing the smallest operator."""
 
     dimension = int(X_train.shape[1])
-    tensor_dimension = dimension**copies
-    symmetric_dimension = comb(dimension + copies - 1, copies)
-    # c-PGM never has a smaller representation than r-PGM. Restricting the
-    # numerical backend to k-PGM/r-PGM avoids an unnecessary tensor matrix while
-    # leaving the exact classifier unchanged.
-    candidates = [
-        (symmetric_dimension, "r-PGM", run_r_pgm),
-        (len(X_train), "k-PGM", run_k_pgm),
-    ]
-    _, method_name, runner = min(candidates, key=lambda item: (item[0], item[1]))
-    result = runner(
-        X_train,
-        y_train,
-        X_validation,
-        copies=copies,
-        prior_mode=prior_mode,
-        tolerance=tolerance,
+    # The same selector as the final run (revised paper proxies). The classifier
+    # is identical for every realization; only the cost changes. No dimension
+    # limit is applied here, as before: the validation sets are small.
+    choice = select_backend(
+        int(X_train.shape[0]),
+        int(X_validation.shape[0]),
+        dimension,
+        copies,
+        len(np.unique(y_train)),
+        dense_dimension_limit=10**12,
     )
+    if choice.backend == BACKEND_REDUCED:
+        method_name = "r-PGM"
+        result = run_r_pgm(
+            X_train,
+            y_train,
+            X_validation,
+            copies=copies,
+            prior_mode=prior_mode,
+            tolerance=tolerance,
+        )
+    else:
+        method_name = "k-PGM"
+        result = run_k_pgm(
+            X_train,
+            y_train,
+            X_validation,
+            copies=copies,
+            prior_mode=prior_mode,
+            tolerance=tolerance,
+            solver=str(choice.solver),
+        )
     return (
         float(balanced_accuracy_score(y_validation, result.predictions)),
         method_name,

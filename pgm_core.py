@@ -29,6 +29,8 @@ import numpy as np
 import torch
 from numpy.typing import NDArray
 
+from complexity import BACKEND_REDUCED, select_backend
+
 
 FloatArray = NDArray[np.float64]
 PriorMode = Literal["uniform", "empirical"]
@@ -187,7 +189,10 @@ def stable_predictions(
 
 
 QUNICA_ENCODINGS = ("amplit", "stereo")
-DEFAULT_TOLERANCE = 1e-6
+# Absolute threshold on the spectrum of sigma (Tr sigma = 1), as in the revised
+# paper: a margin above the rounding error of a double-precision eigensolver.
+DEFAULT_TOLERANCE = 1e-10
+KPGM_SOLVERS = ("dense", "features", "auto")
 
 # The qunica estimators keep the number of classes and the encoded dimension in
 # module-level globals between ``fit`` and ``predict_proba``. Streamlit serves
@@ -259,6 +264,7 @@ def _run_qunica(
     copies: int,
     prior_mode: PriorMode,
     tolerance: float,
+    solver: str = "auto",
 ) -> MethodResult:
     """Fit and evaluate one qunica estimator on already encoded unit vectors.
 
@@ -297,7 +303,9 @@ def _run_qunica(
         estimator = RcPGM(**common)
         representation_dimension = comb(dimension + int(copies) - 1, int(copies))
     elif method == "k-PGM":
-        estimator = KPGM(**common)
+        if solver not in KPGM_SOLVERS:
+            raise ValueError(f"Solver k-PGM non riconosciuto: {solver!r}")
+        estimator = KPGM(**common, solver=solver)
         representation_dimension = int(X_train.shape[0])
     else:
         raise ValueError(f"Metodo PGM non riconosciuto: {method!r}")
@@ -314,7 +322,16 @@ def _run_qunica(
         predictions = np.asarray(estimator.classes_)[np.argmax(scores, axis=1)]
         predict_seconds = perf_counter() - prediction_start
 
+    execution_mode = "esplicita indipendente"
     if method == "k-PGM":
+        if estimator.solver_ == "features":
+            execution_mode = "kernel con feature esplicite indipendente"
+            representation_dimension = min(
+                int(X_train.shape[0]),
+                comb(dimension + int(copies) - 1, int(copies)),
+            )
+        else:
+            execution_mode = "kernel diretto indipendente"
         eigenvalues = estimator.lam.detach().cpu().numpy()
         rank = int(estimator.E.shape[1])
         state_bytes = _tensor_bytes(
@@ -341,11 +358,7 @@ def _run_qunica(
         minimum_eigenvalue=float(np.min(eigenvalues)),
         model_state_bytes=state_bytes,
         maximum_feature_norm_error=0.0,
-        execution_mode=(
-            "kernel diretto indipendente"
-            if method == "k-PGM"
-            else "esplicita indipendente"
-        ),
+        execution_mode=execution_mode,
     )
 
 
@@ -359,6 +372,7 @@ def _run_named(
     classes: NDArray | None,
     prior_mode: PriorMode,
     tolerance: float,
+    solver: str = "auto",
 ) -> MethodResult:
     X_train_f, y_train_a, X_test_f = _validate_inputs(
         X_train, y_train, X_test, copies
@@ -373,6 +387,7 @@ def _run_named(
         int(copies),
         prior_mode,
         tolerance,
+        solver,
     )
 
 
@@ -433,8 +448,15 @@ def run_k_pgm(
     classes: NDArray | None = None,
     prior_mode: PriorMode = "empirical",
     tolerance: float = DEFAULT_TOLERANCE,
+    solver: str = "auto",
 ) -> MethodResult:
-    """k-PGM: ``qunica.KPGM`` with the kernel ``<x, z>**c``."""
+    """k-PGM: ``qunica.KPGM`` with the kernel ``<x, z>**c``.
+
+    ``solver`` is passed to qunica: ``"dense"`` diagonalizes the N x N weighted
+    Gram matrix, ``"features"`` uses the thin SVD of the explicit degree-c
+    features (the k-PGM with explicit features of the revised paper) and
+    ``"auto"`` chooses ``"features"`` when d_sym < N. All give the same classifier.
+    """
 
     return _run_named(
         "k-PGM",
@@ -445,6 +467,7 @@ def run_k_pgm(
         classes=classes,
         prior_mode=prior_mode,
         tolerance=tolerance,
+        solver=solver,
     )
 
 
@@ -516,15 +539,16 @@ def run_all_methods_scalable(
     prior_mode: PriorMode = "empirical",
     tolerance: float = DEFAULT_TOLERANCE,
     explicit_dimension_limit: int = 512,
+    memory_budget_bytes: int | None = None,
 ) -> dict[str, MethodResult]:
-    """Run the cheapest exact backend between k-PGM and r-PGM.
+    """Run only the cheapest exact realization, chosen with the paper's proxies.
 
-    The feature map is never reduced here.  r-PGM is selected when its symmetric
-    representation is smaller than the N x N kernel representation and fits the
-    explicit safety limit; otherwise k-PGM is selected.  The other two named
-    formulations expose copies of the same exact scores because their Gram matrices
-    are all ``<x, z>**copies``. This avoids paying for multiple identical dense
-    eigendecompositions while preserving the public c/k/r comparison.
+    The feature map is never reduced here. :func:`complexity.select_backend`
+    compares Rc-PGM, the k-PGM with explicit features and the dense k-PGM with
+    the cost proxies of the revised paper. The other named formulations expose
+    copies of the same exact scores, because the three classifiers coincide.
+    This avoids paying for identical eigendecompositions while preserving the
+    public c/k/r comparison.
     """
 
     X_train_f, y_train_a, X_test_f = _validate_inputs(
@@ -540,11 +564,16 @@ def run_all_methods_scalable(
     tensor_dimension = dimension**int(copies)
     symmetric_dimension = comb(dimension + int(copies) - 1, int(copies))
 
-    use_reduced = (
-        symmetric_dimension < int(X_train_f.shape[0])
-        and symmetric_dimension <= int(explicit_dimension_limit)
+    choice = select_backend(
+        int(X_train_f.shape[0]),
+        int(X_test_f.shape[0]),
+        dimension,
+        int(copies),
+        len(classes),
+        dense_dimension_limit=int(explicit_dimension_limit),
+        memory_budget_bytes=memory_budget_bytes,
     )
-    if use_reduced:
+    if choice.backend == BACKEND_REDUCED:
         reference_result = run_r_pgm(
             X_train_f,
             y_train_a,
@@ -569,6 +598,7 @@ def run_all_methods_scalable(
             classes=classes,
             prior_mode=prior_mode,
             tolerance=tolerance,
+            solver=str(choice.solver),
         )
         k_result = reference_result
         r_result = _equivalent_result_from_reference(
