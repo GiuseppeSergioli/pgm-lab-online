@@ -1,4 +1,8 @@
-"""Complexity expressions and resource estimates from the supplied paper."""
+"""Complexity expressions, advantage conditions and backend selection.
+
+All expressions follow the revised version of *Computational Complexity Analysis
+of Quantum-Inspired Pretty Good Measurement Classifiers*.
+"""
 
 from __future__ import annotations
 
@@ -94,14 +98,22 @@ def paper_complexities(
     class_count: int,
     gram_rank: int | None = None,
 ) -> list[ComplexityRow]:
-    """Return Table 3/Table 6 terms, with their variables numerically substituted.
+    """Return the complexity terms of the revised paper with numeric values.
 
-    The integer proxies are leading-term counts, not measured FLOPs. Memory follows
-    the paper's storage model (including N density matrices for primal methods).
+    Tables 1, 2, 5 and 6 of the revised paper: c-PGM, dense k-PGM, Rc-PGM and
+    the k-PGM with explicit features. ``dimension`` is the encoded dimension d.
+    Before a run the rank r_{G^c} is unknown and its upper bound
+    min(N, d_sym) is used. The integer proxies are dominant-term counts, not
+    measured FLOPs; training memory follows the batched convention of the paper.
     """
 
     tensor_dimension, symmetric_dimension = representation_dimensions(dimension, copies)
-    rank = n_train if gram_rank is None else int(gram_rank)
+    rank = (
+        min(int(n_train), symmetric_dimension)
+        if gram_rank is None
+        else int(gram_rank)
+    )
+    thin_dimension = min(int(n_train), symmetric_dimension)
     return [
         ComplexityRow(
             method="c-PGM",
@@ -121,13 +133,30 @@ def paper_complexities(
         ComplexityRow(
             method="k-PGM",
             working_dimension=n_train,
-            training_time_big_o="O(N^3)",
-            training_time_proxy=n_train**3,
-            training_memory_big_o="O(N^2)",
-            training_memory_elements=n_train**2,
-            prediction_time_big_o="O(r_G N)",
-            prediction_time_proxy=rank * n_train,
-            prediction_memory_big_o="O(N(d + r_G))",
+            training_time_big_o="O(d N^2 + N^3)",
+            training_time_proxy=dimension * n_train**2 + n_train**3,
+            training_memory_big_o="O(N^2 + N d)",
+            training_memory_elements=n_train**2 + n_train * dimension,
+            prediction_time_big_o="O(N (d + r_Gc))",
+            prediction_time_proxy=n_train * (dimension + rank),
+            prediction_memory_big_o="O(N (d + r_Gc))",
+            prediction_memory_elements=n_train * (dimension + rank),
+        ),
+        ComplexityRow(
+            method="k-PGM (feature esplicite)",
+            working_dimension=thin_dimension,
+            training_time_big_o="O(N d d_sym + N d_sym^2)",
+            training_time_proxy=(
+                n_train * dimension * symmetric_dimension
+                + n_train * symmetric_dimension**2
+            ),
+            training_memory_big_o="O(N d_sym + N d)",
+            training_memory_elements=(
+                n_train * symmetric_dimension + n_train * dimension
+            ),
+            prediction_time_big_o="O(N (d + r_Gc))",
+            prediction_time_proxy=n_train * (dimension + rank),
+            prediction_memory_big_o="O(N (d + r_Gc))",
             prediction_memory_elements=n_train * (dimension + rank),
         ),
         ComplexityRow(
@@ -146,6 +175,183 @@ def paper_complexities(
             prediction_memory_elements=class_count * symmetric_dimension**2,
         ),
     ]
+
+
+@dataclass(frozen=True)
+class AdvantageConditions:
+    """The three Rc-PGM vs dense k-PGM conditions of the revised paper."""
+
+    training_time: bool
+    training_memory: bool
+    prediction: bool
+
+
+def rc_pgm_advantage_conditions(
+    n_train: int,
+    dimension: int,
+    symmetric_dimension: int,
+    class_count: int,
+    gram_rank: int,
+) -> AdvantageConditions:
+    """Evaluate the strict inequalities of the revised paper, in exact arithmetic.
+
+    * training time: N > l^(1/3) d_sym, i.e. N^3 > l d_sym^3;
+    * training memory (batched): N > d_sym^2;
+    * prediction time and memory: N > l d_sym^2 / (d + r_{G^c}).
+    """
+
+    values = (n_train, dimension, symmetric_dimension, class_count, gram_rank)
+    if any(int(value) < 0 for value in values) or min(
+        n_train, dimension, symmetric_dimension, class_count
+    ) < 1:
+        raise ValueError("N, d, d_sym e l devono essere positivi e il rank >= 0.")
+    n = int(n_train)
+    d_sym = int(symmetric_dimension)
+    return AdvantageConditions(
+        training_time=n**3 > int(class_count) * d_sym**3,
+        training_memory=n > d_sym**2,
+        prediction=n * (int(dimension) + int(gram_rank))
+        > int(class_count) * d_sym**2,
+    )
+
+
+BACKEND_REDUCED = "r-PGM"
+BACKEND_KERNEL_FEATURES = "k-PGM (feature esplicite)"
+BACKEND_KERNEL_DENSE = "k-PGM"
+BACKEND_PREFERENCE = (BACKEND_REDUCED, BACKEND_KERNEL_FEATURES, BACKEND_KERNEL_DENSE)
+
+
+@dataclass(frozen=True)
+class BackendChoice:
+    backend: str
+    solver: str | None
+    working_dimension: int
+    cost_proxy: int
+    memory_bytes: int
+    feasible: bool
+    candidates: tuple[dict, ...]
+    conditions: AdvantageConditions
+
+
+def select_backend(
+    n_train: int,
+    n_test: int,
+    dimension: int,
+    copies: int,
+    class_count: int,
+    *,
+    gram_rank: int | None = None,
+    dense_dimension_limit: int = 2_000,
+    memory_budget_bytes: int | None = None,
+) -> BackendChoice:
+    """Choose the cheapest exact realization with the proxies of the revised paper.
+
+    The candidates are Rc-PGM, the k-PGM with explicit features (only when
+    d_sym < N, as ``KPGM(solver="auto")``) and the dense k-PGM. The cost is the
+    training-time proxy plus ``n_test`` times the prediction-time proxy, i.e. the
+    work of one train/test evaluation. Rc-PGM and the k-PGM with explicit features
+    are admissible only when d_sym does not exceed ``dense_dimension_limit``; the
+    dense k-PGM is bounded by N, checked by the caller. If a budget is given, the
+    training-memory estimate of a candidate must also fit in it. Ties are broken in the
+    order Rc-PGM, k-PGM with explicit features, dense k-PGM. If no candidate is
+    admissible the cheapest one is returned with ``feasible=False``.
+    """
+
+    if min(n_train, dimension, copies, class_count) < 1 or n_test < 0:
+        raise ValueError("Valori non validi per la scelta del backend.")
+    if dense_dimension_limit < 1:
+        raise ValueError("Il limite di dimensione deve essere positivo.")
+    _, symmetric_dimension = representation_dimensions(dimension, copies)
+    rows = {
+        row.method: row
+        for row in paper_complexities(
+            n_train, dimension, copies, class_count, gram_rank
+        )
+    }
+    rank = (
+        min(int(n_train), symmetric_dimension)
+        if gram_rank is None
+        else int(gram_rank)
+    )
+    reduced_prediction = (
+        rows["r-PGM"].prediction_time_proxy + dimension * symmetric_dimension
+    )
+    specs = [
+        (
+            BACKEND_REDUCED,
+            None,
+            symmetric_dimension,
+            rows["r-PGM"].training_time_proxy
+            + n_train * dimension * symmetric_dimension,
+            reduced_prediction,
+            rows["r-PGM"].training_memory_elements,
+        ),
+    ]
+    if symmetric_dimension < n_train:
+        row = rows["k-PGM (feature esplicite)"]
+        specs.append(
+            (
+                BACKEND_KERNEL_FEATURES,
+                "features",
+                row.working_dimension,
+                row.training_time_proxy,
+                row.prediction_time_proxy,
+                row.training_memory_elements,
+            )
+        )
+    row = rows["k-PGM"]
+    specs.append(
+        (
+            BACKEND_KERNEL_DENSE,
+            "dense",
+            n_train,
+            row.training_time_proxy,
+            row.prediction_time_proxy,
+            row.training_memory_elements,
+        )
+    )
+
+    candidates = []
+    for name, solver, working, train_cost, predict_cost, memory in specs:
+        memory_bytes = 8 * int(memory)
+        # The explicit-dimension limit bounds d_sym, the size of the explicit
+        # features (Rc-PGM and k-PGM with explicit features). The dense k-PGM is
+        # bounded by N, which the app checks separately before any run.
+        within_limit = (
+            name == BACKEND_KERNEL_DENSE
+            or symmetric_dimension <= dense_dimension_limit
+        )
+        admissible = within_limit and (
+            memory_budget_bytes is None or memory_bytes <= memory_budget_bytes
+        )
+        candidates.append(
+            {
+                "backend": name,
+                "solver": solver,
+                "working_dimension": int(working),
+                "cost_proxy": int(train_cost + n_test * predict_cost),
+                "memory_bytes": memory_bytes,
+                "admissible": bool(admissible),
+            }
+        )
+
+    def order(candidate: dict) -> tuple[int, int]:
+        return candidate["cost_proxy"], BACKEND_PREFERENCE.index(candidate["backend"])
+
+    admissible = [candidate for candidate in candidates if candidate["admissible"]]
+    best = min(admissible or candidates, key=order)
+    return BackendChoice(
+        backend=best["backend"],
+        solver=best["solver"],
+        working_dimension=best["working_dimension"],
+        cost_proxy=best["cost_proxy"],
+        memory_bytes=best["memory_bytes"],
+        feasible=bool(admissible),
+        candidates=tuple(candidates),
+        conditions=rc_pgm_advantage_conditions(
+            n_train, dimension, symmetric_dimension, class_count, rank
+        ),
+    )
 
 
 def implementation_feasibility(

@@ -42,6 +42,7 @@ from complexity import (
     paper_complexities,
     representation_dimensions,
     scientific_integer,
+    select_backend,
 )
 from data_catalog import DATASETS, DatasetSpec, catalog_frame
 from evaluation import (
@@ -359,7 +360,7 @@ PRIOR_LABELS = {
 }
 
 APP_VERSION = "5.5.0"
-EXPERIMENT_CACHE_SCHEMA = "5.3.0-private-dataset-upload"
+EXPERIMENT_CACHE_SCHEMA = "5.6.0-paper-backend-selection"
 EXACT_CIRCUIT_QUBIT_LIMIT = 10
 ISOLATED_SYNTHESIS_QUBIT_LIMIT = 8
 FULL_GATE_DIAGRAM_LIMIT = 5_000
@@ -2392,8 +2393,8 @@ with st.expander("Impostazioni avanzate", expanded=False):
         )
     tolerance_exponent = st.select_slider(
         "Soglia spettrale (tol)",
-        options=[4, 5, 6, 7, 8, 9, 10],
-        value=6,
+        options=[4, 5, 6, 7, 8, 9, 10, 11, 12],
+        value=10,
         key="spectral_tolerance_choice",
         format_func=lambda exponent: f"10^-{exponent}",
         help="Gli autovalori <= tol sono esclusi in tutti e tre i metodi (parametro tol di qunica).",
@@ -2418,15 +2419,18 @@ n_train_estimate = spec.samples - n_test_estimate
 tensor_dimension, symmetric_dimension = representation_dimensions(
     preview_encoded_dimension, copies
 )
-adaptive_backend = (
-    "r-PGM"
-    if symmetric_dimension < n_train_estimate
-    and symmetric_dimension <= SCALABLE_EXPLICIT_DIMENSION_LIMIT
-    else "k-PGM"
+# Same selector as the run (pgm_core.run_all_methods_scalable), so that the
+# preview always announces the backend that will actually be computed.
+adaptive_choice = select_backend(
+    n_train_estimate,
+    n_test_estimate,
+    preview_encoded_dimension,
+    copies,
+    spec.classes,
+    dense_dimension_limit=SCALABLE_EXPLICIT_DIMENSION_LIMIT,
 )
-adaptive_dimension = (
-    symmetric_dimension if adaptive_backend == "r-PGM" else n_train_estimate
-)
+adaptive_backend = adaptive_choice.backend
+adaptive_dimension = adaptive_choice.working_dimension
 adaptive_peak_bytes = 8 * (
     6 * adaptive_dimension**2
     + (n_train_estimate + n_test_estimate) * adaptive_dimension
@@ -2586,11 +2590,48 @@ st.dataframe(
     width="stretch",
 )
 st.caption(
-    "Le formule e la memoria asintotica seguono le Tabelle 1, 2 e 5 del paper. "
+    "Le formule e la memoria asintotica seguono le Tabelle 1, 2, 5 e 6 dell'articolo revisionato. "
     "I proxy sono conteggi dei termini dominanti, non FLOP misurati. Prima del run, "
-    "per k-PGM si usa il limite superiore r_G=N; dopo il run compare il rank effettivo. "
+    "per k-PGM si usa il limite superiore r_Gc = min(N, d_sym); dopo il run compare il rank effettivo. "
     "Le dimensioni mostrate usano, in modo prudenziale, il candidato di encoding "
     "più grande. Dopo il run saranno ricalcolate sulla configurazione selezionata."
+)
+preview_conditions = adaptive_choice.conditions
+st.dataframe(
+    pd.DataFrame(
+        [
+            {
+                "Condizione (Rc-PGM vs k-PGM denso)": "Tempo di training",
+                "Disuguaglianza": "N > l^(1/3) d_sym",
+                "Soddisfatta": preview_conditions.training_time,
+            },
+            {
+                "Condizione (Rc-PGM vs k-PGM denso)": "Memoria di training",
+                "Disuguaglianza": "N > d_sym^2",
+                "Soddisfatta": preview_conditions.training_memory,
+            },
+            {
+                "Condizione (Rc-PGM vs k-PGM denso)": "Tempo e memoria di predizione",
+                "Disuguaglianza": "N > l d_sym^2 / (d + r_Gc)",
+                "Soddisfatta": preview_conditions.prediction,
+            },
+        ]
+    ),
+    hide_index=True,
+    width="stretch",
+)
+st.caption(
+    "Condizioni di vantaggio dell'Rc-PGM sul k-PGM denso dell'articolo revisionato, "
+    "valutate con N stimato e r_Gc = min(N, d_sym). Il backend viene scelto "
+    "confrontando i proxy di training più predizione sul test set di Rc-PGM, "
+    "k-PGM con feature esplicite e k-PGM denso: le tre realizzazioni danno lo "
+    "stesso classificatore."
+)
+st.caption(
+    "Il backend è scelto in base agli indici di complessità asintotici dell'articolo. "
+    "Per dimensioni piccole le costanti, trascurate da questi indici, possono rendere "
+    "un altro backend leggermente più veloce; i risultati non cambiano, perché le tre "
+    "realizzazioni definiscono lo stesso classificatore."
 )
 
 scalable_full_features = True
@@ -2823,17 +2864,14 @@ if comparison_enabled:
                     binary_spec.samples * float(test_fraction)
                 )
                 full_train_estimate = binary_spec.samples - full_test_estimate
-                _, full_symmetric_dimension = representation_dimensions(
+                full_backend_dimension = select_backend(
+                    full_train_estimate,
+                    full_test_estimate,
                     full_feature_count + 1,
                     copies,
-                )
-                full_backend_dimension = (
-                    full_symmetric_dimension
-                    if full_symmetric_dimension < full_train_estimate
-                    and full_symmetric_dimension
-                    <= SCALABLE_EXPLICIT_DIMENSION_LIMIT
-                    else full_train_estimate
-                )
+                    binary_spec.classes,
+                    dense_dimension_limit=SCALABLE_EXPLICIT_DIMENSION_LIMIT,
+                ).working_dimension
                 full_peak_bytes = 8 * (
                     6 * full_backend_dimension**2
                     + (full_train_estimate + full_test_estimate)

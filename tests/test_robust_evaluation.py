@@ -51,6 +51,20 @@ class RobustEvaluationTests(unittest.TestCase):
         }
         self.assertEqual(select_payload_backend(payload), "k-PGM")
 
+    def test_explicit_feature_kernel_is_recognized_as_direct_backend(self) -> None:
+        payload = {
+            "results": {
+                "c-PGM": _Result(
+                    125, "equivalente esatta via k-PGM (matrice non materializzata)"
+                ),
+                "k-PGM": _Result(35, "kernel con feature esplicite indipendente"),
+                "r-PGM": _Result(
+                    35, "equivalente esatta via k-PGM (matrice non materializzata)"
+                ),
+            }
+        }
+        self.assertEqual(select_payload_backend(payload), "k-PGM")
+
     def test_seed_sequence_is_reproducible_and_requires_multiple_seeds(self) -> None:
         self.assertEqual(evaluation_seeds(42, 5), (42, 43, 44, 45, 46))
         with self.assertRaises(ValueError):

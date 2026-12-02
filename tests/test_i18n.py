@@ -221,6 +221,41 @@ class InternationalizationTests(unittest.TestCase):
         self.assertIn("120 samples", translated)
         self.assertNotIn("consultato", translated)
 
+    def test_backend_selection_labels_are_translated(self) -> None:
+        for italian, english in (
+            ("Condizione (Rc-PGM vs k-PGM denso)", "Condition (Rc-PGM vs dense k-PGM)"),
+            ("Tempo e memoria di predizione", "Prediction time and memory"),
+            ("k-PGM (feature esplicite)", "k-PGM (explicit features)"),
+            (
+                "kernel con feature esplicite indipendente",
+                "independent kernel with explicit features",
+            ),
+            ("Soddisfatta", "Satisfied"),
+        ):
+            self.assertEqual(translate_text(italian, "en"), english)
+        caption = (
+            "Condizioni di vantaggio dell'Rc-PGM sul k-PGM denso dell'articolo "
+            "revisionato, valutate con N stimato e r_Gc = min(N, d_sym). Il backend "
+            "viene scelto confrontando i proxy di training più predizione sul test set "
+            "di Rc-PGM, k-PGM con feature esplicite e k-PGM denso: le tre "
+            "realizzazioni danno lo stesso classificatore."
+        )
+        translated = translate_text(caption, "en")
+        self.assertIn("revised paper", translated)
+        self.assertNotIn("realizzazioni", translated)
+        table_caption = translate_text(
+            "Le formule e la memoria asintotica seguono le Tabelle 1, 2, 5 e 6 "
+            "dell'articolo revisionato. I proxy sono conteggi dei termini dominanti, "
+            "non FLOP misurati. Prima del run, per k-PGM si usa il limite superiore "
+            "r_Gc = min(N, d_sym); dopo il run compare il rank effettivo.",
+            "en",
+        )
+        note = translate_text("Il backend è scelto in base agli indici di complessità asintotici dell'articolo. Per dimensioni piccole le costanti, trascurate da questi indici, possono rendere un altro backend leggermente più veloce; i risultati non cambiano, perché le tre realizzazioni definiscono lo stesso classificatore.", "en")
+        self.assertEqual(note, 'The backend is chosen from the asymptotic complexity indices of the paper. At small sizes the constants, which these indices neglect, can make another backend slightly faster; the results do not change, because the three realizations define the same classifier.')
+        self.assertIn("Tables 1, 2, 5, and 6", table_caption)
+        self.assertIn("min(N, d_sym)", table_caption)
+        self.assertNotIn("limite", table_caption)
+
     def test_extended_simulator_catalog_is_fully_translated(self) -> None:
         expected = {
             "🧩 Qiskit BasicSimulator locale — circuito ideale": (
