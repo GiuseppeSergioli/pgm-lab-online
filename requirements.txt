@@ -12,6 +12,12 @@ streamlit==1.64.0
 openpyxl==3.1.5
 qiskit==1.4.5
 
+# Classificatori PGM del pacchetto qunica (qunica/classifiers). Su Linux l'indice
+# CPU di PyTorch evita di scaricare le librerie CUDA; su macOS viene usata la
+# wheel standard di PyPI.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1
+
 # Simulatore locale ad alte prestazioni usato dalla voce "Qiskit Aer".
 # Incluso nel deployment pubblico: il server cloud non esegue l'installer .command.
 qiskit-aer==0.17.2

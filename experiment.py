@@ -16,11 +16,13 @@ from sklearn.model_selection import (
     StratifiedShuffleSplit,
     train_test_split,
 )
-from sklearn.preprocessing import MinMaxScaler, StandardScaler, normalize
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 from data_catalog import load_public_dataset
 from pgm_core import (
+    DEFAULT_TOLERANCE,
     PriorMode,
+    encode_features,
     run_all_methods,
     run_all_methods_scalable,
     run_c_pgm,
@@ -36,7 +38,7 @@ ENCODING_CROSS_VALIDATION_MAX_SAMPLES = 360
 
 
 def stereographic_encoding(X: np.ndarray, factor: float) -> np.ndarray:
-    """Return the inverse-stereographic unit vector for every input row."""
+    """Return the qunica inverse-stereographic unit vector for every input row."""
 
     matrix = np.asarray(X, dtype=np.float64)
     if matrix.ndim != 2:
@@ -45,14 +47,7 @@ def stereographic_encoding(X: np.ndarray, factor: float) -> np.ndarray:
         raise ValueError("X contiene valori NaN o infiniti.")
     if not np.isfinite(factor) or float(factor) <= 0.0:
         raise ValueError("Il fattore di rescaling deve essere positivo e finito.")
-    scaled = float(factor) * matrix
-    squared_norms = np.einsum("ni,ni->n", scaled, scaled)
-    denominators = squared_norms + 1.0
-    encoded = np.concatenate(
-        (2.0 * scaled, (squared_norms - 1.0)[:, None]), axis=1
-    )
-    encoded /= denominators[:, None]
-    return np.ascontiguousarray(encoded, dtype=np.float64)
+    return encode_features(matrix, "stereo", float(factor))
 
 
 def _validated_feature_count(
@@ -122,13 +117,11 @@ def _encode(
     encoding: str,
     rescaling_factor: float | None,
 ) -> np.ndarray:
-    if encoding == "tensor_l2":
-        return normalize(X, norm="l2", axis=1).astype(np.float64)
-    if encoding == "stereographic":
-        if rescaling_factor is None:
-            raise ValueError("Fattore di rescaling stereografico mancante.")
-        return stereographic_encoding(X, rescaling_factor)
-    raise ValueError(f"Encoding non riconosciuto: {encoding!r}")
+    """Apply the qunica encoding (``amplit`` or ``stereo``)."""
+
+    if encoding == "stereo" and rescaling_factor is None:
+        raise ValueError("Fattore di rescaling stereografico mancante.")
+    return encode_features(X, encoding, rescaling_factor)
 
 
 def _fastest_exact_validation_accuracy(
@@ -139,7 +132,7 @@ def _fastest_exact_validation_accuracy(
     *,
     copies: int,
     prior_mode: PriorMode,
-    relative_tolerance: float,
+    tolerance: float,
 ) -> tuple[float, str]:
     """Evaluate one exact PGM representation, choosing the smallest operator."""
 
@@ -160,7 +153,7 @@ def _fastest_exact_validation_accuracy(
         X_validation,
         copies=copies,
         prior_mode=prior_mode,
-        relative_tolerance=relative_tolerance,
+        tolerance=tolerance,
     )
     return (
         float(balanced_accuracy_score(y_validation, result.predictions)),
@@ -271,7 +264,7 @@ def select_encoding_on_training(
     copies: int,
     random_seed: int,
     prior_mode: PriorMode,
-    relative_tolerance: float,
+    tolerance: float,
     tensor_max_encoded_features: int | None,
     stereographic_max_encoded_features: int | None,
     rescaling_factors: Sequence[float] = DEFAULT_RESCALING_FACTORS,
@@ -287,16 +280,16 @@ def select_encoding_on_training(
 
     candidates: list[dict[str, Any]] = [
         {
-            "key": "tensor_l2",
-            "encoding": "tensor_l2",
+            "key": "amplit",
+            "encoding": "amplit",
             "rescaling_factor": None,
             "max_encoded_features": tensor_max_encoded_features,
         }
     ]
     candidates.extend(
         {
-            "key": f"stereographic_t_{factor:g}",
-            "encoding": "stereographic",
+            "key": f"stereo_t_{factor:g}",
+            "encoding": "stereo",
             "rescaling_factor": factor,
             "max_encoded_features": stereographic_max_encoded_features,
         }
@@ -346,7 +339,7 @@ def select_encoding_on_training(
                     y_validation,
                     copies=copies,
                     prior_mode=prior_mode,
-                    relative_tolerance=relative_tolerance,
+                    tolerance=tolerance,
                 )
                 scores[candidate["key"]].append(score)
                 evaluators[candidate["key"]].add(evaluator)
@@ -361,9 +354,8 @@ def select_encoding_on_training(
         base_dimension = _validated_feature_count(
             raw_feature_count, candidate["max_encoded_features"]
         )
-        encoded_dimension = base_dimension + (
-            1 if candidate["encoding"] == "stereographic" else 0
-        )
+        # Both qunica encodings append one component.
+        encoded_dimension = base_dimension + 1
         rows.append(
             {
                 **candidate,
@@ -384,7 +376,7 @@ def select_encoding_on_training(
     current = rows[0]
     if not current["available"]:
         raise RuntimeError(
-            "La validazione dell'encoding tensoriale non è riuscita: "
+            "La validazione dell'encoding in ampiezza non è riuscita: "
             + current["error"]
         )
     available_stereographic = [row for row in rows[1:] if row["available"]]
@@ -448,8 +440,8 @@ def run_experiment(
     copies: int,
     test_fraction: float = 0.20,
     random_seed: int = 42,
-    prior_mode: PriorMode = "uniform",
-    relative_tolerance: float = 1e-10,
+    prior_mode: PriorMode = "empirical",
+    tolerance: float = DEFAULT_TOLERANCE,
     max_encoded_features: int | None = None,
     stereographic_max_encoded_features: int | None = None,
     scalable_full_features: bool = False,
@@ -502,7 +494,7 @@ def run_experiment(
             copies=copies,
             random_seed=random_seed,
             prior_mode=prior_mode,
-            relative_tolerance=relative_tolerance,
+            tolerance=tolerance,
             tensor_max_encoded_features=max_encoded_features,
             stereographic_max_encoded_features=(
                 stereographic_max_encoded_features
@@ -511,8 +503,8 @@ def run_experiment(
         )
     else:
         encoding_selection = {
-            "selected_key": "tensor_l2",
-            "encoding": "tensor_l2",
+            "selected_key": "amplit",
+            "encoding": "amplit",
             "rescaling_factor": None,
             "max_encoded_features": max_encoded_features,
             "validation_accuracy": None,
@@ -548,7 +540,7 @@ def run_experiment(
     runner_kwargs = {
         "copies": copies,
         "prior_mode": prior_mode,
-        "relative_tolerance": relative_tolerance,
+        "tolerance": tolerance,
     }
     if scalable_full_features:
         runner_kwargs["explicit_dimension_limit"] = explicit_dimension_limit

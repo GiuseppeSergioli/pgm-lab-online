@@ -103,12 +103,12 @@ class NaimarkDilationTests(unittest.TestCase):
             raw_feature_count=4,
             base_feature_count=3,
             encoded_feature_count=4,
-            encoding="stereographic",
+            encoding="stereo",
             rescaling_factor=0.2,
             copies=2,
         )
         with np.load(BytesIO(archive)) as data:
-            self.assertEqual(data["encoding"].item(), "stereographic")
+            self.assertEqual(data["encoding"].item(), "stereo")
             self.assertEqual(data["base_feature_count"].item(), 3)
             self.assertAlmostEqual(data["rescaling_factor"].item(), 0.2)
 
@@ -170,7 +170,7 @@ class NaimarkDilationTests(unittest.TestCase):
             self.X_test,
             copies=3,
             prior_mode="empirical",
-            relative_tolerance=1e-11,
+            tolerance=1e-11,
         )
         np.testing.assert_array_equal(completed_predictions, reference.predictions)
 
@@ -315,7 +315,7 @@ class NaimarkDilationTests(unittest.TestCase):
             test_fraction=0.20,
             random_seed=42,
             prior_mode="uniform",
-            relative_tolerance=1e-10,
+            tolerance=1e-10,
         )
         measurement = build_reduced_pgm_measurement(
             payload["X_train_encoded"],

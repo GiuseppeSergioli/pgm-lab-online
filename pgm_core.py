@@ -1,13 +1,18 @@
-"""Numerically stable implementations of c-PGM, k-PGM and reduced c-PGM.
+"""c-PGM, k-PGM and reduced c-PGM computed with the qunica estimators.
 
-The three public entry points intentionally use different representations:
+The classifiers are the ones of the ``qunica`` package (``qunica/classifiers``):
+``CPGM``, ``KPGM`` and ``RcPGM``. This module adapts them to the interface used
+by the app (``MethodResult``) and keeps the explicit feature maps used by the
+quantum circuit construction.
+
+The three public entry points use different representations:
 
 * c-PGM: explicit tensor feature vector x ** (tensor c), dimension d**c;
 * r-PGM: explicit minimal symmetric feature map, dimension C(d+c-1, c);
 * k-PGM: weighted Gram matrix, dimension N_train.
 
-All three use the same sample weights and the same relative eigenspectrum cutoff.
-This is essential if their numerical predictions are to be meaningfully compared.
+All three use the same class priors and the same absolute eigenvalue threshold
+``tol`` of qunica, so that their predictions can be meaningfully compared.
 """
 
 from __future__ import annotations
@@ -16,10 +21,12 @@ from dataclasses import dataclass
 from functools import lru_cache
 from itertools import combinations_with_replacement
 from math import comb, lgamma
+from threading import RLock
 from time import perf_counter
-from typing import Callable, Literal
+from typing import Literal
 
 import numpy as np
+import torch
 from numpy.typing import NDArray
 
 
@@ -161,29 +168,6 @@ def symmetric_feature_map(X: NDArray, copies: int) -> FloatArray:
     return np.ascontiguousarray(mapped)
 
 
-def _positive_eigensystem(
-    matrix: FloatArray,
-    relative_tolerance: float,
-) -> tuple[FloatArray, FloatArray, float, float]:
-    if not 0.0 < relative_tolerance < 1.0:
-        raise ValueError("La tolleranza spettrale relativa deve essere tra 0 e 1.")
-    symmetric = 0.5 * (matrix + matrix.T)
-    eigenvalues, eigenvectors = np.linalg.eigh(symmetric)
-    largest = float(max(eigenvalues[-1], 0.0))
-    threshold = relative_tolerance * largest
-    keep = eigenvalues > threshold
-    if not np.any(keep):
-        raise np.linalg.LinAlgError(
-            "Nessun autovalore supera la soglia spettrale; controllare i dati."
-        )
-    return (
-        eigenvalues[keep],
-        eigenvectors[:, keep],
-        threshold,
-        float(eigenvalues[0]),
-    )
-
-
 def stable_predictions(
     scores: FloatArray,
     classes: NDArray,
@@ -202,72 +186,193 @@ def stable_predictions(
     return np.asarray(classes)[first]
 
 
-def _score_by_class(
-    projected_samples: FloatArray,
-    y_indices: NDArray[np.int64],
-    class_count: int,
+QUNICA_ENCODINGS = ("amplit", "stereo")
+DEFAULT_TOLERANCE = 1e-6
+
+# The qunica estimators keep the number of classes and the encoded dimension in
+# module-level globals between ``fit`` and ``predict_proba``. Streamlit serves
+# every session from threads of the same process, so a fit and its prediction
+# must run without another estimator being fitted in between.
+_QUNICA_LOCK = RLock()
+
+
+def _qunica_class_weight(prior_mode: PriorMode) -> str | None:
+    """Map the app prior names onto the ``class_weight`` of qunica."""
+
+    if prior_mode == "empirical":
+        return None
+    if prior_mode == "uniform":
+        return "balanced"
+    raise ValueError(f"Modalita dei prior non supportata: {prior_mode!r}")
+
+
+def _validated_tolerance(tolerance: float) -> float:
+    value = float(tolerance)
+    if not np.isfinite(value) or value <= 0.0:
+        raise ValueError("La tolleranza spettrale deve essere positiva e finita.")
+    return value
+
+
+def encode_features(
+    X: NDArray,
+    encoding: str,
+    rescaling_factor: float | None = None,
 ) -> FloatArray:
-    squared = np.square(projected_samples)
-    scores = np.empty((projected_samples.shape[0], class_count), dtype=np.float64)
-    for class_index in range(class_count):
-        scores[:, class_index] = squared[:, y_indices == class_index].sum(axis=1)
-    return scores
+    """Encode classical rows into unit vectors with the qunica encoding.
+
+    ``encoding`` is ``"amplit"`` (append a unit component, then L2-normalize) or
+    ``"stereo"`` (inverse stereographic projection). ``rescaling_factor`` is the
+    ``rescale`` parameter of qunica, applied before the encoding.
+    """
+
+    from qunica.classifiers.KPGMC_Low_Rank import KPGM
+
+    if encoding not in QUNICA_ENCODINGS:
+        raise ValueError(f"Encoding non riconosciuto: {encoding!r}")
+    X_f = _as_float_matrix(X, "X")
+    rescale = 1.0 if rescaling_factor is None else float(rescaling_factor)
+    if not np.isfinite(rescale) or rescale <= 0.0:
+        raise ValueError("Il fattore di rescaling deve essere positivo e finito.")
+    encoder = KPGM(encoding=encoding, rescale=rescale, dtype=torch.float64)
+    encoded = encoder.X_prime_func(X_f, X_f.shape[0])
+    return np.ascontiguousarray(encoded.cpu().numpy(), dtype=np.float64)
 
 
-def _run_primal(
+def _tensor_bytes(*tensors) -> int:
+    total = 0
+    for tensor in tensors:
+        if tensor is None:
+            continue
+        if isinstance(tensor, torch.Tensor):
+            total += int(tensor.element_size() * tensor.nelement())
+        else:
+            total += int(np.asarray(tensor).nbytes)
+    return total
+
+
+def _run_qunica(
     method: str,
     X_train: FloatArray,
     y_train: NDArray,
     X_test: FloatArray,
     classes: NDArray,
     copies: int,
-    feature_map: Callable[[NDArray, int], FloatArray],
     prior_mode: PriorMode,
-    relative_tolerance: float,
+    tolerance: float,
 ) -> MethodResult:
-    train_start = perf_counter()
-    train_features = feature_map(X_train, copies)
-    alpha, y_indices = sample_weights(y_train, classes, prior_mode)
-    weighted_features = train_features * np.sqrt(alpha)[:, None]
-    sigma = weighted_features.T @ weighted_features
-    eigenvalues, eigenvectors, threshold, minimum_eigenvalue = _positive_eigensystem(
-        sigma, relative_tolerance
-    )
-    # A = B sigma^(-1/2), represented only on the retained support.
-    support_coordinates = (weighted_features @ eigenvectors) / np.sqrt(eigenvalues)[
-        None, :
-    ]
-    train_seconds = perf_counter() - train_start
+    """Fit and evaluate one qunica estimator on already encoded unit vectors.
 
-    prediction_start = perf_counter()
-    test_features = feature_map(X_test, copies)
-    projected_samples = (test_features @ eigenvectors) @ support_coordinates.T
-    scores = _score_by_class(projected_samples, y_indices, len(classes))
-    predictions = stable_predictions(scores, classes)
-    predict_seconds = perf_counter() - prediction_start
+    The rows are encoded upstream with :func:`encode_features`, i.e. with the
+    qunica encoding itself, so the estimators receive ``encoding=None`` and
+    ``rescale=1`` and do not encode a second time.
+    """
 
-    expected_norms = np.ones(train_features.shape[0], dtype=np.float64)
-    feature_norm_error = float(
-        np.max(np.abs(np.linalg.norm(train_features, axis=1) - expected_norms))
+    from qunica.classifiers.KPGMC_Low_Rank import KPGM
+    from qunica.classifiers.PGMHQC_gpu_cpu_dtype import (
+        PGMHQC_gpu_cpu_dtype as CPGM,
     )
-    state_bytes = int(
-        eigenvalues.nbytes
-        + eigenvectors.nbytes
-        + support_coordinates.nbytes
-        + y_indices.nbytes
+    from qunica.classifiers.PGMHQC_gpu_cpu_dtype_Reduced_Low_Rank import (
+        PGMHQC_gpu_cpu_dtype as RcPGM,
     )
+
+    tol = _validated_tolerance(tolerance)
+    class_weight = _qunica_class_weight(prior_mode)
+    train_classes = np.unique(y_train)
+    if len(train_classes) != len(classes) or not np.all(train_classes == classes):
+        raise ValueError("Ogni classe deve avere almeno un campione nel training set.")
+    common = {
+        "n_copies": int(copies),
+        "encoding": None,
+        "rescale": 1.0,
+        "tol": tol,
+        "class_weight": class_weight,
+        "dtype": torch.float64,
+        "device": "cpu",
+    }
+    dimension = int(X_train.shape[1])
+    if method == "c-PGM":
+        estimator = CPGM(**common)
+        representation_dimension = dimension ** int(copies)
+    elif method == "r-PGM":
+        estimator = RcPGM(**common)
+        representation_dimension = comb(dimension + int(copies) - 1, int(copies))
+    elif method == "k-PGM":
+        estimator = KPGM(**common)
+        representation_dimension = int(X_train.shape[0])
+    else:
+        raise ValueError(f"Metodo PGM non riconosciuto: {method!r}")
+
+    with _QUNICA_LOCK:
+        train_start = perf_counter()
+        estimator.fit(X_train, np.asarray(y_train))
+        train_seconds = perf_counter() - train_start
+
+        prediction_start = perf_counter()
+        scores = np.real(np.asarray(estimator.predict_proba(X_test))).astype(
+            np.float64
+        )
+        predictions = np.asarray(estimator.classes_)[np.argmax(scores, axis=1)]
+        predict_seconds = perf_counter() - prediction_start
+
+    if method == "k-PGM":
+        eigenvalues = estimator.lam.detach().cpu().numpy()
+        rank = int(estimator.E.shape[1])
+        state_bytes = _tensor_bytes(
+            estimator.X_prime_train,
+            estimator.E,
+            estimator.lam_inv_sqrt,
+            estimator.sample_weight_,
+            estimator.y_train,
+        )
+    else:
+        eigenvalues = estimator.sigma_eigvals_.numpy()
+        rank = int(estimator.rank_sigma_)
+        state_bytes = _tensor_bytes(estimator.pgms_)
+
     return MethodResult(
         method=method,
         predictions=predictions,
         scores=scores,
-        rank=int(eigenvalues.size),
-        representation_dimension=int(train_features.shape[1]),
+        rank=rank,
+        representation_dimension=int(representation_dimension),
         train_seconds=float(train_seconds),
         predict_seconds=float(predict_seconds),
-        spectral_threshold=float(threshold),
-        minimum_eigenvalue=minimum_eigenvalue,
+        spectral_threshold=tol,
+        minimum_eigenvalue=float(np.min(eigenvalues)),
         model_state_bytes=state_bytes,
-        maximum_feature_norm_error=feature_norm_error,
+        maximum_feature_norm_error=0.0,
+        execution_mode=(
+            "kernel diretto indipendente"
+            if method == "k-PGM"
+            else "esplicita indipendente"
+        ),
+    )
+
+
+def _run_named(
+    method: str,
+    X_train: NDArray,
+    y_train: NDArray,
+    X_test: NDArray,
+    *,
+    copies: int,
+    classes: NDArray | None,
+    prior_mode: PriorMode,
+    tolerance: float,
+) -> MethodResult:
+    X_train_f, y_train_a, X_test_f = _validate_inputs(
+        X_train, y_train, X_test, copies
+    )
+    classes_a = np.unique(y_train_a) if classes is None else np.asarray(classes)
+    return _run_qunica(
+        method,
+        X_train_f,
+        y_train_a,
+        X_test_f,
+        classes_a,
+        int(copies),
+        prior_mode,
+        tolerance,
     )
 
 
@@ -278,25 +383,20 @@ def run_c_pgm(
     *,
     copies: int,
     classes: NDArray | None = None,
-    prior_mode: PriorMode = "uniform",
-    relative_tolerance: float = 1e-10,
+    prior_mode: PriorMode = "empirical",
+    tolerance: float = DEFAULT_TOLERANCE,
 ) -> MethodResult:
-    """Run the explicit tensor-space c-PGM."""
+    """c-PGM: ``qunica.CPGM`` on the explicit tensor power."""
 
-    X_train_f, y_train_a, X_test_f = _validate_inputs(
-        X_train, y_train, X_test, copies
-    )
-    classes_a = np.unique(y_train_a) if classes is None else np.asarray(classes)
-    return _run_primal(
+    return _run_named(
         "c-PGM",
-        X_train_f,
-        y_train_a,
-        X_test_f,
-        classes_a,
-        copies,
-        tensor_feature_map,
-        prior_mode,
-        relative_tolerance,
+        X_train,
+        y_train,
+        X_test,
+        copies=copies,
+        classes=classes,
+        prior_mode=prior_mode,
+        tolerance=tolerance,
     )
 
 
@@ -307,25 +407,20 @@ def run_r_pgm(
     *,
     copies: int,
     classes: NDArray | None = None,
-    prior_mode: PriorMode = "uniform",
-    relative_tolerance: float = 1e-10,
+    prior_mode: PriorMode = "empirical",
+    tolerance: float = DEFAULT_TOLERANCE,
 ) -> MethodResult:
-    """Run the reduced c-PGM in the symmetric subspace (r-PGM/Rc-PGM)."""
+    """r-PGM (Rc-PGM): ``qunica.RcPGM`` in the symmetric subspace."""
 
-    X_train_f, y_train_a, X_test_f = _validate_inputs(
-        X_train, y_train, X_test, copies
-    )
-    classes_a = np.unique(y_train_a) if classes is None else np.asarray(classes)
-    return _run_primal(
+    return _run_named(
         "r-PGM",
-        X_train_f,
-        y_train_a,
-        X_test_f,
-        classes_a,
-        copies,
-        symmetric_feature_map,
-        prior_mode,
-        relative_tolerance,
+        X_train,
+        y_train,
+        X_test,
+        copies=copies,
+        classes=classes,
+        prior_mode=prior_mode,
+        tolerance=tolerance,
     )
 
 
@@ -336,56 +431,20 @@ def run_k_pgm(
     *,
     copies: int,
     classes: NDArray | None = None,
-    prior_mode: PriorMode = "uniform",
-    relative_tolerance: float = 1e-10,
+    prior_mode: PriorMode = "empirical",
+    tolerance: float = DEFAULT_TOLERANCE,
 ) -> MethodResult:
-    """Run the dual k-PGM using the homogeneous polynomial kernel <x,z>**c."""
+    """k-PGM: ``qunica.KPGM`` with the kernel ``<x, z>**c``."""
 
-    X_train_f, y_train_a, X_test_f = _validate_inputs(
-        X_train, y_train, X_test, copies
-    )
-    classes_a = np.unique(y_train_a) if classes is None else np.asarray(classes)
-
-    train_start = perf_counter()
-    alpha, y_indices = sample_weights(y_train_a, classes_a, prior_mode)
-    sqrt_alpha = np.sqrt(alpha)
-    gram = np.power(X_train_f @ X_train_f.T, copies)
-    weighted_gram = sqrt_alpha[:, None] * gram * sqrt_alpha[None, :]
-    eigenvalues, eigenvectors, threshold, minimum_eigenvalue = _positive_eigensystem(
-        weighted_gram, relative_tolerance
-    )
-    train_seconds = perf_counter() - train_start
-
-    prediction_start = perf_counter()
-    cross_kernel = np.power(X_test_f @ X_train_f.T, copies)
-    weighted_cross_kernel = cross_kernel * sqrt_alpha[None, :]
-    projected_samples = (
-        (weighted_cross_kernel @ eigenvectors) / np.sqrt(eigenvalues)[None, :]
-    ) @ eigenvectors.T
-    scores = _score_by_class(projected_samples, y_indices, len(classes_a))
-    predictions = stable_predictions(scores, classes_a)
-    predict_seconds = perf_counter() - prediction_start
-
-    state_bytes = int(
-        X_train_f.nbytes
-        + sqrt_alpha.nbytes
-        + eigenvalues.nbytes
-        + eigenvectors.nbytes
-        + y_indices.nbytes
-    )
-    return MethodResult(
-        method="k-PGM",
-        predictions=predictions,
-        scores=scores,
-        rank=int(eigenvalues.size),
-        representation_dimension=int(X_train_f.shape[0]),
-        train_seconds=float(train_seconds),
-        predict_seconds=float(predict_seconds),
-        spectral_threshold=float(threshold),
-        minimum_eigenvalue=minimum_eigenvalue,
-        model_state_bytes=state_bytes,
-        maximum_feature_norm_error=0.0,
-        execution_mode="kernel diretto indipendente",
+    return _run_named(
+        "k-PGM",
+        X_train,
+        y_train,
+        X_test,
+        copies=copies,
+        classes=classes,
+        prior_mode=prior_mode,
+        tolerance=tolerance,
     )
 
 
@@ -395,40 +454,23 @@ def run_all_methods(
     X_test: NDArray,
     *,
     copies: int,
-    prior_mode: PriorMode = "uniform",
-    relative_tolerance: float = 1e-10,
+    prior_mode: PriorMode = "empirical",
+    tolerance: float = DEFAULT_TOLERANCE,
 ) -> dict[str, MethodResult]:
-    """Run all representations independently with common numerical conventions."""
+    """Run the three qunica estimators independently with common settings."""
 
     classes = np.unique(np.asarray(y_train))
     results = [
-        run_c_pgm(
+        runner(
             X_train,
             y_train,
             X_test,
             copies=copies,
             classes=classes,
             prior_mode=prior_mode,
-            relative_tolerance=relative_tolerance,
-        ),
-        run_k_pgm(
-            X_train,
-            y_train,
-            X_test,
-            copies=copies,
-            classes=classes,
-            prior_mode=prior_mode,
-            relative_tolerance=relative_tolerance,
-        ),
-        run_r_pgm(
-            X_train,
-            y_train,
-            X_test,
-            copies=copies,
-            classes=classes,
-            prior_mode=prior_mode,
-            relative_tolerance=relative_tolerance,
-        ),
+            tolerance=tolerance,
+        )
+        for runner in (run_c_pgm, run_k_pgm, run_r_pgm)
     ]
     return {result.method: result for result in results}
 
@@ -471,8 +513,8 @@ def run_all_methods_scalable(
     X_test: NDArray,
     *,
     copies: int,
-    prior_mode: PriorMode = "uniform",
-    relative_tolerance: float = 1e-10,
+    prior_mode: PriorMode = "empirical",
+    tolerance: float = DEFAULT_TOLERANCE,
     explicit_dimension_limit: int = 512,
 ) -> dict[str, MethodResult]:
     """Run the cheapest exact backend between k-PGM and r-PGM.
@@ -510,7 +552,7 @@ def run_all_methods_scalable(
             copies=copies,
             classes=classes,
             prior_mode=prior_mode,
-            relative_tolerance=relative_tolerance,
+            tolerance=tolerance,
         )
         r_result = reference_result
         k_result = _equivalent_result_from_reference(
@@ -526,7 +568,7 @@ def run_all_methods_scalable(
             copies=copies,
             classes=classes,
             prior_mode=prior_mode,
-            relative_tolerance=relative_tolerance,
+            tolerance=tolerance,
         )
         k_result = reference_result
         r_result = _equivalent_result_from_reference(

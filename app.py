@@ -354,8 +354,8 @@ st = LocalizedStreamlit(_st, current_language)
 
 
 PRIOR_LABELS = {
-    "Uniformi tra classi (p_j = 1/l)": "uniform",
     "Empirici (p_j = n_j/N)": "empirical",
+    "Uniformi tra classi (p_j = 1/l)": "uniform",
 }
 
 APP_VERSION = "5.5.0"
@@ -444,7 +444,7 @@ def _run_experiment_for_app(
     test_fraction: float,
     random_seed: int,
     prior_mode: str,
-    relative_tolerance: float,
+    tolerance: float,
     tensor_max_encoded_features: int | None,
     stereographic_max_encoded_features: int | None,
     scalable_full_features: bool,
@@ -459,7 +459,7 @@ def _run_experiment_for_app(
         test_fraction=test_fraction,
         random_seed=random_seed,
         prior_mode=prior_mode,
-        relative_tolerance=relative_tolerance,
+        tolerance=tolerance,
         max_encoded_features=tensor_max_encoded_features,
         stereographic_max_encoded_features=stereographic_max_encoded_features,
         scalable_full_features=scalable_full_features,
@@ -477,7 +477,7 @@ def _execute_public_experiment(
     test_fraction: float,
     random_seed: int,
     prior_mode: str,
-    relative_tolerance: float,
+    tolerance: float,
     tensor_max_encoded_features: int | None,
     stereographic_max_encoded_features: int | None,
     scalable_full_features: bool,
@@ -489,7 +489,7 @@ def _execute_public_experiment(
         test_fraction,
         random_seed,
         prior_mode,
-        relative_tolerance,
+        tolerance,
         tensor_max_encoded_features,
         stereographic_max_encoded_features,
         scalable_full_features,
@@ -504,7 +504,7 @@ def execute_experiment(
     test_fraction: float,
     random_seed: int,
     prior_mode: str,
-    relative_tolerance: float,
+    tolerance: float,
     tensor_max_encoded_features: int | None,
     stereographic_max_encoded_features: int | None,
     scalable_full_features: bool,
@@ -519,7 +519,7 @@ def execute_experiment(
         test_fraction,
         random_seed,
         prior_mode,
-        relative_tolerance,
+        tolerance,
         tensor_max_encoded_features,
         stereographic_max_encoded_features,
         scalable_full_features,
@@ -822,7 +822,7 @@ def _evaluate_multiseed_pgm(
     base_seed: int,
     seed_count: int,
     prior_mode: str,
-    relative_tolerance: float,
+    tolerance: float,
     feature_count: int,
     dataset_override: tuple[pd.DataFrame, pd.Series, str] | None,
     cache_schema: str,
@@ -842,7 +842,7 @@ def _evaluate_multiseed_pgm(
             test_fraction=test_fraction,
             random_seed=seed,
             prior_mode=prior_mode,
-            relative_tolerance=relative_tolerance,
+            tolerance=tolerance,
             max_encoded_features=feature_count,
             stereographic_max_encoded_features=feature_count,
             scalable_full_features=True,
@@ -875,7 +875,7 @@ def _execute_public_multiseed_pgm(
     base_seed: int,
     seed_count: int,
     prior_mode: str,
-    relative_tolerance: float,
+    tolerance: float,
     feature_count: int,
     cache_schema: str,
 ) -> dict:
@@ -886,7 +886,7 @@ def _execute_public_multiseed_pgm(
         base_seed,
         seed_count,
         prior_mode,
-        relative_tolerance,
+        tolerance,
         feature_count,
         None,
         cache_schema,
@@ -900,7 +900,7 @@ def execute_multiseed_pgm(
     base_seed: int,
     seed_count: int,
     prior_mode: str,
-    relative_tolerance: float,
+    tolerance: float,
     feature_count: int,
     dataset_override: tuple[pd.DataFrame, pd.Series, str] | None,
     cache_schema: str,
@@ -914,7 +914,7 @@ def execute_multiseed_pgm(
         base_seed,
         seed_count,
         prior_mode,
-        relative_tolerance,
+        tolerance,
         feature_count,
     )
     if dataset_override is None:
@@ -1574,7 +1574,7 @@ def render_classifier_comparison(
                 "Tempo predizione (s)": comparison["predict_seconds"],
                 "Encoding PGM (seed di riferimento)": (
                     "Stereografico + encoding in ampiezza"
-                    if comparison["encoding"] == "stereographic"
+                    if comparison["encoding"] == "stereo"
                     else "Encoding in ampiezza normalizzato"
                 ),
                 "Fattore t PGM (seed di riferimento)": (
@@ -1722,7 +1722,7 @@ def render_full_binary_comparison(
                 "Esito statistico": outcome,
                 "Encoding PGM": (
                     "Stereografico + encoding in ampiezza"
-                    if row["encoding"] == "stereographic"
+                    if row["encoding"] == "stereo"
                     else "Encoding in ampiezza normalizzato"
                 ),
                 "Fattore t PGM": (
@@ -2375,9 +2375,8 @@ with st.expander("Impostazioni avanzate", expanded=False):
             list(PRIOR_LABELS),
             key="class_prior_choice",
             help=(
-                "I prior uniformi seguono l'Eq. (4). Per classi sbilanciate il k-PGM "
-                "usa il Gram pesato, così resta esattamente equivalente ai due metodi "
-                "primali."
+                "I prior empirici corrispondono a class_weight=None di qunica, "
+                "quelli uniformi a class_weight='balanced'."
             ),
         )
     with advanced_4:
@@ -2392,12 +2391,12 @@ with st.expander("Impostazioni avanzate", expanded=False):
             ),
         )
     tolerance_exponent = st.select_slider(
-        "Soglia spettrale relativa",
-        options=[8, 9, 10, 11, 12],
-        value=10,
+        "Soglia spettrale (tol)",
+        options=[4, 5, 6, 7, 8, 9, 10],
+        value=6,
         key="spectral_tolerance_choice",
         format_func=lambda exponent: f"10^-{exponent}",
-        help="Gli autovalori <= soglia x lambda_max sono esclusi in tutti e tre i metodi.",
+        help="Gli autovalori <= tol sono esclusi in tutti e tre i metodi (parametro tol di qunica).",
     )
 
 selected_feature_count = requested_feature_count(
@@ -3098,7 +3097,7 @@ if current_run_available:
         )
 
     selection = payload["encoding_selection"]
-    selected_is_stereographic = payload["encoding"] == "stereographic"
+    selected_is_stereographic = payload["encoding"] == "stereo"
     selected_encoding_label = (
         "Stereografico + encoding in ampiezza"
         if selected_is_stereographic
@@ -3160,7 +3159,7 @@ if current_run_available:
             {
                 "Encoding": (
                     "Encoding in ampiezza normalizzato"
-                    if candidate["encoding"] == "tensor_l2"
+                    if candidate["encoding"] == "amplit"
                     else "Stereografico + encoding in ampiezza"
                 ),
                 "Fattore t": (
