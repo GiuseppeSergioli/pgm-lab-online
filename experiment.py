@@ -138,7 +138,7 @@ def _fastest_exact_validation_accuracy(
     """Evaluate one exact PGM representation, choosing the smallest operator."""
 
     dimension = int(X_train.shape[1])
-    # The same selector as the final run (revised paper proxies). The classifier
+    # The same selector as the final run (paper proxies). The classifier
     # is identical for every realization; only the cost changes. No dimension
     # limit is applied here, as before: the validation sets are small.
     choice = select_backend(
@@ -455,7 +455,7 @@ def run_experiment(
     copies: int,
     test_fraction: float = 0.20,
     random_seed: int = 42,
-    prior_mode: PriorMode = "empirical",
+    prior_mode: PriorMode = "uniform",
     tolerance: float = DEFAULT_TOLERANCE,
     max_encoded_features: int | None = None,
     stereographic_max_encoded_features: int | None = None,

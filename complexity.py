@@ -1,6 +1,6 @@
 """Complexity expressions, advantage conditions and backend selection.
 
-All expressions follow the revised version of *Computational Complexity Analysis
+All expressions follow *Computational Complexity Analysis
 of Quantum-Inspired Pretty Good Measurement Classifiers*.
 """
 
@@ -98,9 +98,9 @@ def paper_complexities(
     class_count: int,
     gram_rank: int | None = None,
 ) -> list[ComplexityRow]:
-    """Return the complexity terms of the revised paper with numeric values.
+    """Return the complexity terms of the paper with numeric values.
 
-    Tables 1, 2, 5 and 6 of the revised paper: c-PGM, dense k-PGM, Rc-PGM and
+    Tables 1, 2, 5 and 6 of the paper: c-PGM, dense k-PGM, Rc-PGM and
     the k-PGM with explicit features. ``dimension`` is the encoded dimension d.
     Before a run the rank r_{G^c} is unknown and its upper bound
     min(N, d_sym) is used. The integer proxies are dominant-term counts, not
@@ -179,7 +179,7 @@ def paper_complexities(
 
 @dataclass(frozen=True)
 class AdvantageConditions:
-    """The three Rc-PGM vs dense k-PGM conditions of the revised paper."""
+    """The three Rc-PGM vs dense k-PGM conditions of the paper."""
 
     training_time: bool
     training_memory: bool
@@ -193,7 +193,7 @@ def rc_pgm_advantage_conditions(
     class_count: int,
     gram_rank: int,
 ) -> AdvantageConditions:
-    """Evaluate the strict inequalities of the revised paper, in exact arithmetic.
+    """Evaluate the strict inequalities of the paper, in exact arithmetic.
 
     * training time: N > l^(1/3) d_sym, i.e. N^3 > l d_sym^3;
     * training memory (batched): N > d_sym^2;
@@ -244,7 +244,7 @@ def select_backend(
     dense_dimension_limit: int = 2_000,
     memory_budget_bytes: int | None = None,
 ) -> BackendChoice:
-    """Choose the cheapest exact realization with the proxies of the revised paper.
+    """Choose the cheapest exact realization with the proxies of the paper.
 
     The candidates are Rc-PGM, the k-PGM with explicit features (only when
     d_sym < N, as ``KPGM(solver="auto")``) and the dense k-PGM. The cost is the

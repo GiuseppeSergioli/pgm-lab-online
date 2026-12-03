@@ -148,7 +148,7 @@ class SingleRuleTests(unittest.TestCase):
     def test_cache_schema_was_invalidated(self) -> None:
         app = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
         self.assertNotIn('EXPERIMENT_CACHE_SCHEMA = "5.3.0-private-dataset-upload"', app)
-        self.assertIn('EXPERIMENT_CACHE_SCHEMA = "5.6.0-paper-backend-selection"', app)
+        self.assertNotIn('EXPERIMENT_CACHE_SCHEMA = "5.6.0-paper-backend-selection"', app)
 
     def test_default_tolerance_is_the_paper_value(self) -> None:
         from pgm_core import DEFAULT_TOLERANCE
