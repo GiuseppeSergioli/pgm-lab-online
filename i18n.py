@@ -85,22 +85,48 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Non assegnata": "Unassigned",
     "Versione": "Version",
     "Che cosa significa 'equivalenti'?": "What does ‘equivalent’ mean?",
-    "Sezione 1 · opzionale": "Section 1 · optional",
-    "Sezione 2": "Section 2",
-    "Sezione 3 · laboratorio quantistico": "Section 3 · quantum laboratory",
     "### Dati e parametri PGM": "### Data and PGM parameters",
     "Catalogo dei dataset disponibili": "Available dataset catalogue",
     "### Dimensioni e fattibilità": "### Dimensions and feasibility",
     "Complessità e condizioni dell'articolo": "Complexity and conditions from the paper",
     "Stato della configurazione": "Configuration status",
+    "Pagine": "Pages",
+    "Classificazione": "Classification",
+    "Classificazione PGM": "PGM classification",
+    "Valutazione multi-seed della PGM sul dataset scelto nella barra laterale.": (
+        "Multi-seed PGM evaluation on the dataset chosen in the sidebar."
+    ),
+    "Confronto classificatori": "Classifier comparison",
+    "Stessi split e stessi seed della PGM; il classificatore standard è ottimizzato sul solo training set.": (
+        "Same splits and seeds as the PGM; the standard classifier is tuned on training data only."
+    ),
+    "Laboratorio": "Laboratory",
+    "Laboratorio quantistico": "Quantum laboratory",
+    "Guida e teoria": "Guide and theory",
+    "Significato dell'equivalenza tra le formulazioni, note sulla complessità e guida illustrata.": (
+        "Meaning of the equivalence between the formulations, notes on complexity, and the illustrated guide."
+    ),
+    "### Risultati PGM": "### PGM results",
+    "Il confronto usa gli stessi split stratificati e gli stessi seed della PGM. Il modello standard viene ottimizzato con una ricerca compatta sul solo training set; per ogni metrica vengono riportate media e deviazione standard.": (
+        "The comparison uses the same stratified splits and seeds as the PGM. The standard model is tuned with a compact search on training data only; mean and standard deviation are reported for every metric."
+    ),
+    "Tipo di confronto": "Comparison type",
+    "Dataset selezionato": "Selected dataset",
+    "Il full comparison usa tutti i dataset binari del catalogo: il dataset scelto nella barra laterale non viene usato.": (
+        "The full comparison uses every binary dataset in the catalogue: the dataset chosen in the sidebar is not used."
+    ),
+    "Il circuito di questo run è pronto → Apri nel laboratorio quantistico": (
+        "The circuit of this run is ready → Open in the quantum laboratory"
+    ),
+    "coerente con i parametri": "consistent with the parameters",
+    "parametri cambiati: rilancia la valutazione": "parameters changed: run the evaluation again",
+    "nessun run eseguito": "no run yet",
+    "Esegui la valutazione multi-seed": "Run the multi-seed evaluation",
     "Backend oltre il budget": "Backend over budget",
     "Run PGM aggiornato": "PGM run up to date",
     "Run PGM da rieseguire": "PGM run must be rerun",
     "Run PGM non ancora eseguito": "PGM run not yet executed",
     "Documentazione": "Documentation",
-    "Avvia soltanto i benchmark che desideri; questa sezione non esegue automaticamente la PGM principale.": (
-        "Run only the benchmarks you want; this section never runs the main PGM automatically."
-    ),
     "Statistiche multi-seed, equivalenza dei metodi, diagnosi e risultati campione per campione.": (
         "Multi-seed statistics, method equivalence, diagnostics, and sample-by-sample results."
     ),
@@ -246,9 +272,6 @@ EXACT_TRANSLATIONS: dict[str, str] = {
         "Run multi-seed evaluation (circuit not materialized)"
     ),
     "3. Risultati": "3. Results",
-    "1. Confronto con altri classificatori": (
-        "1. Comparison with other classifiers"
-    ),
     "Avvia la valutazione PGM multi-seed": (
         "Run the multi-seed PGM evaluation"
     ),
@@ -264,7 +287,6 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "I risultati compariranno qui dopo aver premuto il pulsante di valutazione multi-seed immediatamente sopra.": (
         "Results will appear here after you press the multi-seed evaluation button immediately above."
     ),
-    "Abilita il confronto opzionale": "Enable optional comparison",
     "Classificatore standard": "Standard classifier",
     "Confronta sul dataset selezionato": (
         "Compare on the selected dataset"
@@ -272,7 +294,6 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Full comparison sui dataset binari": (
         "Full comparison on binary datasets"
     ),
-    "2. Risultati PGM": "2. PGM results",
     "Varianza PCA conservata": "PCA variance retained",
     "100% (nessuna PCA)": "100% (no PCA)",
     "Campioni test": "Test samples",
@@ -286,7 +307,6 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "soglia_spettrale": "spectral_threshold",
     "autovalore_minimo_grezzo": "raw_minimum_eigenvalue",
     "errore_massimo_norma_feature": "maximum_feature_norm_error",
-    "3. Circuito quantistico della PGM": "3. PGM quantum circuit",
     "Sintetizza il circuito": "Synthesize the circuit",
     "Ottimizza e certifica": "Optimize and certify",
     "Strumenti quantistici non attivi per questa configurazione": (
@@ -298,8 +318,8 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Le funzioni restano visibili, ma richiedono la matrice esatta U_PGM. Il blocco evita che un calcolo denso eccessivo interrompa l'intera applicazione.": (
         "The functions remain visible, but they require the exact U_PGM matrix. This guard prevents an oversized dense computation from interrupting the entire application."
     ),
-    "Esegui prima la valutazione PGM nella sezione immediatamente precedente. Il laboratorio si attiverà senza avviare automaticamente sintesi, optimizer, simulatori o QPU.": (
-        "First run the PGM evaluation in the immediately preceding section. The laboratory will activate without automatically starting synthesis, the optimizer, simulators, or QPUs."
+    "Esegui prima la valutazione PGM con il pulsante qui sopra, dalla pagina Classificazione PGM o con il confronto sul dataset selezionato. Il laboratorio si attiverà senza avviare automaticamente sintesi, optimizer, simulatori o QPU.": (
+        "First run the PGM evaluation with the button above, from the PGM classification page, or with the comparison on the selected dataset. The laboratory will activate without automatically starting synthesis, the optimizer, simulators, or QPUs."
     ),
     "Balanced accuracy": "Balanced accuracy",
     "Precision macro": "Macro precision",
@@ -757,6 +777,7 @@ NORMALIZED_TRANSLATIONS: dict[str, str] = {
 # applied first to prevent partial replacements.
 PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     (", solo schema", ", schematic only"),
+    ("Run in uso:", "Run in use:"),
     ("Circuito: ", "Circuit: "),
     ("seed di valutazione", "evaluation seeds"),
     ("seed iniziale", "initial seed"),
@@ -828,7 +849,6 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("supera il limite prudenziale selezionato. Aumenta il budget soltanto se il computer dispone realmente della RAM, oppure richiedi manualmente una riduzione PCA.", "exceeds the selected conservative limit. Increase the budget only if the computer actually has that RAM, or manually request PCA reduction."),
     ("Valutazione PGM su", "PGM evaluation across"),
     ("seed in corso...", "seeds in progress..."),
-    ("Questa sezione è indipendente dal pulsante principale. Se la abiliti, confronta la PGM con un classificatore standard sugli stessi split stratificati e sugli stessi seed. Il modello standard viene ottimizzato con una ricerca compatta sul solo training set; per ogni metrica vengono riportate media e deviazione standard.", "This section is independent of the main run button. When enabled, it compares the PGM with a standard classifier on the same stratified splits and seeds. The standard model is tuned with a compact search on training data only; mean and standard deviation are reported for every metric."),
     ("Nel confronto, PGM indica la configurazione scelta automaticamente sul training set (encoding e, se applicabile, fattore t). c-PGM, k-PGM e r-PGM hanno la stessa decisione teorica; il calcolo usa il backend esatto meno oneroso tra r-PGM, k-PGM con feature esplicite e k-PGM denso, senza riduzione automatica delle feature.", "In this comparison, PGM denotes the configuration selected automatically on training data (encoding and, when applicable, factor t). c-PGM, k-PGM, and r-PGM have the same theoretical decision; computation uses the least expensive exact backend among r-PGM, k-PGM with explicit features, and dense k-PGM, without automatic feature reduction."),
     ("Confronto appaiato su", "Paired comparison across"),
     ("Il confronto corrente usa", "The current comparison uses"),
@@ -885,7 +905,6 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("Ensemble adattivo di classificatori deboli.", "Adaptive ensemble of weak classifiers."),
     ("Albero CART con bilanciamento delle classi.", "CART tree with class balancing."),
     ("Classificatore lineare regolarizzato, rapido e stabile.", "Fast, stable regularized linear classifier."),
-    ("Nessun benchmark viene eseguito finché non abiliti questa sezione e premi uno dei due pulsanti.", "No benchmark runs until you enable this section and press one of its two buttons."),
     ("Il confronto sul dataset corrente usa fino a 3 fold di tuning. Il full comparison usa 2 fold per contenere i tempi e include tutti i dataset binari del catalogo; i download OpenML sono memorizzati in cache.", "The current-dataset comparison uses up to 3 tuning folds. The full comparison uses 2 folds to limit runtime and includes every binary dataset in the catalogue; OpenML downloads are cached."),
     ("Training della PGM, tuning del classificatore e bootstrap appaiato in corso...", "Training the PGM, tuning the classifier, and running the paired bootstrap..."),
     ("Le impostazioni del confronto sono cambiate: premi il pulsante per calcolare il nuovo caso.", "Comparison settings have changed; press the button to compute the new case."),
@@ -1364,8 +1383,8 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
         "This command runs",
     ),
     (
-        "split stratificati e produce i risultati della sezione 2.",
-        "stratified splits and produces the Section 2 results.",
+        "split stratificati e produce i risultati mostrati qui sotto.",
+        "stratified splits and produces the results shown below.",
     ),
     (
         "Il circuito usa soltanto lo split di riferimento con seed",

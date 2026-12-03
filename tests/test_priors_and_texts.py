@@ -52,7 +52,7 @@ class UniformPriorDefaultTests(unittest.TestCase):
 
 class BackendTextTests(unittest.TestCase):
     def test_intro_and_equivalence_expander_name_explicit_features(self) -> None:
-        intro = APP_SOURCE.split('st.write(\n    "Confronto riproducibile', 1)[1].split(")\n", 1)[0]
+        intro = APP_SOURCE.split('"Confronto riproducibile', 1)[1].split(")\n", 1)[0]
         expander = APP_SOURCE.split("Che cosa significa 'equivalenti'?", 1)[1].split('"""', 2)[1]
         for text in (intro, expander):
             self.assertIn("k-PGM con feature esplicite", text)

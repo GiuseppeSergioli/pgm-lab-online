@@ -68,7 +68,7 @@ class SidebarLayoutTests(unittest.TestCase):
         source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
         self.assertLess(
             source.index('key="feasibility_overview"'),
-            source.index('"1. Confronto con altri classificatori"'),
+            source.index("elif active_page == PAGE_COMPARISON:"),
         )
 
     def test_status_badges_follow_the_run(self) -> None:

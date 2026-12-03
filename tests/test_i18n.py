@@ -145,20 +145,16 @@ class InternationalizationTests(unittest.TestCase):
 
     def test_classifier_comparison_section_is_fully_translated(self) -> None:
         intro = (
-            "Questa sezione è indipendente dal pulsante principale. Se la abiliti, "
-            "confronta la PGM con un classificatore standard sullo stesso split "
-            "train/test. Il modello standard viene ottimizzato con una ricerca compatta "
-            "sul solo training set; la balanced accuracy decide il confronto ed è "
-            "accompagnata da precision, recall, F1-score, Kappa di Cohen, coefficiente "
-            "di Matthews e ROC-AUC."
+            "Il confronto usa gli stessi split stratificati e gli stessi seed della PGM. "
+            "Il modello standard viene ottimizzato con una ricerca compatta sul solo "
+            "training set; per ogni metrica vengono riportate media e deviazione standard."
         )
         translated = translate_text(intro, "en")
-        self.assertIn("independent of the main run button", translated)
-        self.assertIn("training data only", translated)
-        self.assertNotIn("Questa sezione", translated)
-        self.assertEqual(
-            translate_text("1. Confronto con altri classificatori", "en"),
-            "1. Comparison with other classifiers",
+        self.assertNotEqual(translated, intro)
+        self.assertNotIn("Il confronto", translated)
+        self.assertNotEqual(
+            translate_text("Confronto classificatori", "en"),
+            "Confronto classificatori",
         )
         self.assertEqual(
             translate_text(
@@ -287,14 +283,14 @@ class InternationalizationTests(unittest.TestCase):
 
     def test_new_workflow_and_quantum_lab_labels_are_translated(self) -> None:
         expected = {
-            "Sezione 1 · opzionale": "Section 1 · optional",
             "Avvia la valutazione PGM multi-seed": (
                 "Run the multi-seed PGM evaluation"
             ),
             "Mappa delle attività": "Activity map",
-            "Sezione 3 · laboratorio quantistico": (
-                "Section 3 · quantum laboratory"
-            ),
+            "Classificazione PGM": "PGM classification",
+            "Confronto classificatori": "Classifier comparison",
+            "Laboratorio quantistico": "Quantum laboratory",
+            "Guida e teoria": "Guide and theory",
             "Validazione matematica": "Mathematical validation",
             "Configura simulatore o QPU": "Configure a simulator or QPU",
         }

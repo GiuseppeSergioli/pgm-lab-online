@@ -11,14 +11,14 @@ class ComparisonUiTests(unittest.TestCase):
     def test_comparison_is_between_preflight_and_pgm_results(self) -> None:
         source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
         preflight = source.index('key="feasibility_overview"')
-        comparison = source.index('"1. Confronto con altri classificatori"')
         run_button = source.index('key="run_multiseed_pgm"')
-        results = source.index('"2. Risultati PGM"')
-        circuit = source.index('"3. Circuito quantistico della PGM"')
-        self.assertLess(preflight, comparison)
-        self.assertLess(comparison, run_button)
-        self.assertLess(run_button, results)
-        self.assertLess(results, circuit)
+        comparison = source.index("elif active_page == PAGE_COMPARISON:")
+        results = source.index('st.markdown("### Risultati PGM")')
+        lab = source.index("elif active_page == PAGE_LAB:", results)
+        self.assertLess(preflight, run_button)
+        self.assertLess(run_button, comparison)
+        self.assertLess(comparison, results)
+        self.assertLess(results, lab)
 
     def test_quantum_tools_are_previewed_before_the_main_run(self) -> None:
         source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
@@ -41,8 +41,8 @@ class ComparisonUiTests(unittest.TestCase):
 
     def test_benchmarks_require_their_own_explicit_buttons(self) -> None:
         source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
-        self.assertIn('key="standard_comparison_enabled"', source)
-        self.assertIn("value=False", source)
+        self.assertIn('key="comparison_mode"', source)
+        self.assertNotIn('key="standard_comparison_enabled"', source)
         self.assertIn("if compare_current_clicked:", source)
         self.assertIn("if full_comparison_clicked:", source)
         self.assertLess(

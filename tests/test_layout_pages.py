@@ -1,0 +1,95 @@
+"""Layout A, step 2: the app is split into four pages chosen in the sidebar."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import unittest
+
+from streamlit.testing.v1 import AppTest
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PAGES = ("classificazione", "confronto", "laboratorio", "guida")
+
+
+def _badges(block) -> list[str]:
+    return [item.value for item in block.markdown if "-badge[" in item.value]
+
+
+class PageLayoutTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=300)
+        self.app.run()
+        self.assertEqual([error.value for error in self.app.exception], [])
+
+    def open(self, page: str) -> None:
+        self.app.sidebar.radio(key="active_page").set_value(page).run()
+        self.assertEqual([error.value for error in self.app.exception], [])
+
+    def test_every_page_renders_without_errors(self) -> None:
+        self.assertEqual(list(self.app.sidebar.radio(key="active_page").options), [
+            "Classificazione PGM",
+            "Confronto classificatori",
+            "Laboratorio quantistico",
+            "Guida e teoria",
+        ])
+        for page in PAGES:
+            self.open(page)
+            self.assertEqual(self.app.session_state["active_page"], page)
+
+    def test_run_button_lives_only_on_the_pgm_page(self) -> None:
+        main_buttons = {button.key for button in self.app.main.button}
+        self.assertIn("run_multiseed_pgm", main_buttons)
+        self.open("guida")
+        self.assertNotIn("run_multiseed_pgm", {b.key for b in self.app.main.button})
+
+    def test_sidebar_parameters_persist_across_pages(self) -> None:
+        self.app.sidebar.slider(key="copies_choice").set_value(3).run()
+        for page in ("confronto", "laboratorio", "guida", "classificazione"):
+            self.open(page)
+            self.assertEqual(self.app.sidebar.slider(key="copies_choice").value, 3)
+
+    def test_comparison_mode_persists_and_binary_mode_warns(self) -> None:
+        self.open("confronto")
+        self.assertEqual(self.app.session_state["comparison_mode"], "selected")
+        self.app.session_state["comparison_mode"] = "binary"
+        self.app.run()
+        warnings = " ".join(warning.value for warning in self.app.warning)
+        self.assertIn("tutti i dataset binari del catalogo", warnings)
+        self.open("guida")
+        self.open("confronto")
+        self.assertEqual(self.app.session_state["comparison_mode"], "binary")
+
+    def test_lab_status_follows_the_run(self) -> None:
+        self.open("laboratorio")
+        self.assertIn(":gray-badge[nessun run eseguito]", _badges(self.app.main))
+        self.app.button(key="run_multiseed_pgm_lab").click().run()
+        self.assertEqual([error.value for error in self.app.exception], [])
+        self.assertIn(":green-badge[coerente con i parametri]", _badges(self.app.main))
+        self.app.sidebar.slider(key="copies_choice").set_value(3).run()
+        self.assertTrue(
+            any(badge.startswith(":orange-badge[") for badge in _badges(self.app.main))
+        )
+
+    def test_comparison_run_becomes_the_current_run(self) -> None:
+        self.open("confronto")
+        self.app.button(key="run_selected_dataset_comparison").click().run()
+        self.assertEqual([error.value for error in self.app.exception], [])
+        self.assertIsNotNone(self.app.session_state["last_pgm_run"])
+        self.assertIn("open_lab_from_comparison", {b.key for b in self.app.main.button})
+        self.app.button(key="open_lab_from_comparison").click().run()
+        self.assertEqual(self.app.session_state["active_page"], "laboratorio")
+        self.assertIn(":green-badge[coerente con i parametri]", _badges(self.app.main))
+
+    def test_pages_are_translated_in_english(self) -> None:
+        self.app.sidebar.button(key="language_en").click().run()
+        self.assertEqual(list(self.app.sidebar.radio(key="active_page").options), [
+            "PGM classification",
+            "Classifier comparison",
+            "Quantum laboratory",
+            "Guide and theory",
+        ])
+
+
+if __name__ == "__main__":
+    unittest.main()
