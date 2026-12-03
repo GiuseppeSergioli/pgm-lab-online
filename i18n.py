@@ -110,6 +110,16 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Il confronto usa gli stessi split stratificati e gli stessi seed della PGM. Il modello standard viene ottimizzato con una ricerca compatta sul solo training set; per ogni metrica vengono riportate media e deviazione standard.": (
         "The comparison uses the same stratified splits and seeds as the PGM. The standard model is tuned with a compact search on training data only; mean and standard deviation are reported for every metric."
     ),
+    "Riepilogo multi-seed": "Multi-seed summary",
+    "Encoding e rescaling": "Encoding and rescaling",
+    "Equivalenza e diagnostica": "Equivalence and diagnostics",
+    "**Confronto degli encoding sul training set**": "**Encoding comparison on the training set**",
+    "Classificazione dello split di riferimento con il calcolo classico adattivo, senza costruire il circuito. Ogni riga confronta la classe reale con la predizione comune a c-PGM, k-PGM e r-PGM.": (
+        "Classification of the reference split with the adaptive classical computation, without building the circuit. Each row compares the actual class with the prediction shared by c-PGM, k-PGM, and r-PGM."
+    ),
+    "Il laboratorio quantistico riporta la classificazione dello stesso split ottenuta dalle probabilità del circuito.": (
+        "The quantum laboratory reports the classification of the same split obtained from the circuit probabilities."
+    ),
     "Tipo di confronto": "Comparison type",
     "Dataset selezionato": "Selected dataset",
     "Il full comparison usa tutti i dataset binari del catalogo: il dataset scelto nella barra laterale non viene usato.": (
@@ -343,9 +353,6 @@ EXACT_TRANSLATIONS: dict[str, str] = {
         "Confusion matrices and classifier tuning on the reference seed"
     ),
     "Dettaglio della valutazione multi-seed": "Multi-seed evaluation details",
-    "#### Classificazione test (calcolo classico adattivo)": (
-        "#### Test classification (adaptive classical computation)"
-    ),
     "Matrici di confusione e tuning del classificatore": (
         "Confusion matrices and classifier tuning"
     ),
@@ -865,7 +872,7 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("Sono inclusi tutti i risultati; lo split con seed", "All results are included; the split with seed"),
     ("Sono inclusi tutti i risultati; le statistiche sono comuni a c-PGM, k-PGM e r-PGM perché le predizioni sono esattamente equivalenti.", "All results are included; the statistics are shared by c-PGM, k-PGM, and r-PGM because their predictions are exactly equivalent."),
     ("Lo split con seed", "The split with seed"),
-    ("è usato sotto soltanto per matrici di confusione, dettaglio dei campioni e circuito.", "is used below only for confusion matrices, sample details, and the circuit."),
+    ("è usato soltanto nella scheda Classificazione test e per il circuito del laboratorio quantistico.", "is used only in the Test classification tab and for the quantum laboratory circuit."),
     ("Backend adattivo attivo:", "Adaptive backend active:"),
     ("Una formulazione calcolata esplicitamente non coincide con il backend esatto scelto su tutti i campioni.", "An explicitly computed formulation does not match the selected exact backend on every sample."),
     ("equivalente esatta via", "exactly equivalent via"),
@@ -1004,8 +1011,6 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("Preprocessing: imputazione mediana,", "Preprocessing: median imputation,"),
     (", min-max [0.001, 1] e normalizzazione L2; ogni trasformazione dipendente dai dati è appresa solo sul training set.", ", min-max [0.001, 1], and L2 normalization; every data-dependent transformation is fitted only on the training set."),
     ("#### Classificazione test (calcolo classico scalabile)", "#### Test classification (scalable classical computation)"),
-    ("Questa valutazione non richiede la costruzione del circuito.", "This evaluation does not require constructing the circuit."),
-    ("Ogni riga confronta la classe reale con la predizione comune a c-PGM, k-PGM e r-PGM.", "Each row compares the actual class with the prediction shared by c-PGM, k-PGM, and r-PGM."),
     ("**Matrice di confusione — campioni**", "**Confusion matrix — samples**"),
     ("**Matrice di confusione — % per classe reale**", "**Confusion matrix — % by actual class**"),
     ("#### Complessità con i valori effettivi del run", "#### Complexity with actual run values"),
@@ -1703,10 +1708,11 @@ class LocalizedStreamlit:
                         kwargs["help"], self._language()
                     )
                 original_formatter = kwargs.get("format_func", str)
+                formatter_language = self._language()
 
                 def localized_formatter(option: Any) -> Any:
                     return translate_text(
-                        original_formatter(option), self._language()
+                        original_formatter(option), formatter_language
                     )
 
                 kwargs["format_func"] = localized_formatter

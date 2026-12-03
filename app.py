@@ -188,18 +188,22 @@ _st.markdown(
         border-radius: 14px; padding: .75rem 1rem; box-shadow: 0 5px 18px rgba(33,43,74,.05);
         min-width: 0;
       }
-      [data-baseweb="tab-list"] {gap: .35rem; flex-wrap: wrap;}
+      [data-testid="stTabs"] [role="tablist"] {gap: .35rem; flex-wrap: wrap;}
       [data-testid="stTabs"] {
         margin-top: .45rem; padding: .65rem .7rem .85rem;
         background: rgba(255,255,255,.82); border: 1px solid #d9d4ee;
         border-radius: 14px; box-shadow: 0 6px 18px rgba(33,43,74,.05);
       }
-      [data-baseweb="tab"] {
+      [data-testid="stTab"] {
         background: #edf1fb; border-radius: 10px 10px 0 0; padding: .55rem .9rem;
         color: #263247;
       }
-      [data-baseweb="tab"] p {color: #263247;}
-      [data-baseweb="tab"][aria-selected="true"] {background: #ded8f8;}
+      [data-testid="stTab"] p {color: #263247;}
+      [data-testid="stTab"][aria-selected="true"] {
+        background: #ded8f8; box-shadow: inset 0 -3px 0 #6f42c1;
+      }
+      [data-testid="stTab"][aria-selected="true"] p {color: #6f42c1; font-weight: 700;}
+      [data-testid="stTab"] .react-aria-SelectionIndicator {background-color: #6f42c1;}
       [data-testid="stAlert"] {border-radius: 12px;}
       div.stButton > button, div.stDownloadButton > button {
         border-radius: 10px; max-width: 100%; min-height: 2.75rem;
@@ -245,6 +249,12 @@ _st.markdown(
         border-color: #9a8bd6 !important;
         box-shadow: 0 8px 22px rgba(66,53,120,.09);
       }
+      .st-key-feasibility_overview, .st-key-lab_run_status {
+        border-color: #cfc7ed !important;
+      }
+      [class*="st-key-open_lab_from_"] div.stButton > button {
+        border: 1px dashed #6f42c1; background: #f7f5ff; color: #4b2a8c;
+      }
       .st-key-activity_overview {
         border-color: #cfc7ed !important;
         background: rgba(255,255,255,.72);
@@ -285,8 +295,8 @@ _st.markdown(
           flex: 1 1 calc(50% - .75rem) !important;
           width: auto !important; min-width: 16rem !important;
         }
-        [data-baseweb="tab-list"] {row-gap: .45rem;}
-        [data-baseweb="tab"] {flex: 1 1 auto; justify-content: center;}
+        [data-testid="stTabs"] [role="tablist"] {row-gap: .45rem;}
+        [data-testid="stTab"] {flex: 1 1 auto; justify-content: center;}
       }
 
       /* Phone: a single readable column, touch-sized controls and compact type. */
@@ -306,7 +316,7 @@ _st.markdown(
         }
         [data-testid="stMetric"] {padding: .65rem .8rem;}
         [data-testid="stMetricValue"] {font-size: 1.3rem;}
-        [data-baseweb="tab"] {
+        [data-testid="stTab"] {
           flex: 1 1 calc(50% - .35rem); min-width: 8.5rem;
           padding: .5rem .55rem;
         }
@@ -3242,150 +3252,163 @@ if active_page == PAGE_PGM:
         y_test = payload["y_test"]
         table = results_frame(results, y_test)
 
-        robust_summary = multiseed_evaluation["summary"]
-        robust_columns = st.columns(4)
-        for column, metric_key, label, scale, suffix in zip(
-            robust_columns,
-            ("balanced_accuracy", "accuracy", "f1_macro", "cohen_kappa"),
-            ("Balanced accuracy", "Accuratezza", "F1-score macro", "Kappa di Cohen"),
-            (100.0, 100.0, 100.0, 1.0),
-            ("%", "%", "%", ""),
-        ):
-            statistics = robust_summary[metric_key]
-            column.metric(
-                f"{label} · media ± dev. std.",
-                f"{scale * float(statistics['mean']):.2f}{suffix} ± "
-                f"{scale * float(statistics['std']):.2f}",
-            )
-        st.caption(
-            f"Valutazione esterna su {len(multiseed_evaluation['seeds'])} split "
-            f"stratificati (seed {multiseed_evaluation['seeds'][0]}–"
-            f"{multiseed_evaluation['seeds'][-1]}). Sono inclusi tutti i risultati; "
-            "le statistiche sono comuni a c-PGM, k-PGM e r-PGM perché le predizioni "
-            "sono esattamente equivalenti. "
-            f"Lo split con seed {int(random_seed)} è usato sotto soltanto per matrici "
-            "di confusione, dettaglio dei campioni e circuito."
+        (
+            summary_tab,
+            encoding_tab,
+            classification_tab,
+            equivalence_tab,
+        ) = st.tabs(
+            [
+                "Riepilogo multi-seed",
+                "Encoding e rescaling",
+                "Classificazione test",
+                "Equivalenza e diagnostica",
+            ]
         )
-        with st.expander("Dettaglio della valutazione multi-seed", expanded=False):
-            robust_rows = []
-            for record in multiseed_evaluation["records"]:
-                robust_rows.append(
+        with summary_tab:
+            robust_summary = multiseed_evaluation["summary"]
+            robust_columns = st.columns(4)
+            for column, metric_key, label, scale, suffix in zip(
+                robust_columns,
+                ("balanced_accuracy", "accuracy", "f1_macro", "cohen_kappa"),
+                ("Balanced accuracy", "Accuratezza", "F1-score macro", "Kappa di Cohen"),
+                (100.0, 100.0, 100.0, 1.0),
+                ("%", "%", "%", ""),
+            ):
+                statistics = robust_summary[metric_key]
+                column.metric(
+                    f"{label} · media ± dev. std.",
+                    f"{scale * float(statistics['mean']):.2f}{suffix} ± "
+                    f"{scale * float(statistics['std']):.2f}",
+                )
+            st.caption(
+                f"Valutazione esterna su {len(multiseed_evaluation['seeds'])} split "
+                f"stratificati (seed {multiseed_evaluation['seeds'][0]}–"
+                f"{multiseed_evaluation['seeds'][-1]}). Sono inclusi tutti i risultati; "
+                "le statistiche sono comuni a c-PGM, k-PGM e r-PGM perché le predizioni "
+                "sono esattamente equivalenti. "
+                f"Lo split con seed {int(random_seed)} è usato soltanto nella scheda "
+                "Classificazione test e per il circuito del laboratorio quantistico."
+            )
+            with st.expander("Dettaglio della valutazione multi-seed", expanded=False):
+                robust_rows = []
+                for record in multiseed_evaluation["records"]:
+                    robust_rows.append(
+                        {
+                            "Seed": record["seed"],
+                            "Balanced accuracy": record["metrics"]["balanced_accuracy"],
+                            "Accuratezza": record["metrics"]["accuracy"],
+                            "F1-score macro": record["metrics"]["f1_macro"],
+                            "Kappa di Cohen": record["metrics"]["cohen_kappa"],
+                            "Backend PGM": record["computational_backend"],
+                            "Encoding": record["encoding"],
+                            "Fattore t": record["rescaling_factor"],
+                        }
+                    )
+                st.dataframe(
+                    pd.DataFrame(robust_rows),
+                    hide_index=True,
+                    width="stretch",
+                    column_config={
+                        name: st.column_config.NumberColumn(format="%.4f")
+                        for name in (
+                            "Balanced accuracy",
+                            "Accuratezza",
+                            "F1-score macro",
+                            "Kappa di Cohen",
+                        )
+                    },
+                )
+
+        with encoding_tab:
+            selection = payload["encoding_selection"]
+            selected_is_stereographic = payload["encoding"] == "stereo"
+            selected_encoding_label = (
+                "Stereografico + encoding in ampiezza"
+                if selected_is_stereographic
+                else "Encoding in ampiezza normalizzato"
+            )
+            if selected_is_stereographic:
+                st.success(
+                    "Selezione automatica completata: è stato scelto l'encoding "
+                    "stereografico con fattore di rescaling "
+                    f"t = {payload['rescaling_factor']:g}. Questa configurazione viene "
+                    "usata nel training finale, nei tre classificatori, nel circuito e "
+                    "nelle eventuali esecuzioni su simulatore o QPU."
+                )
+            else:
+                st.success(
+                    "Selezione automatica completata: è stato scelto l'encoding in "
+                    "ampiezza con normalizzazione L2. Nessun candidato stereografico ha "
+                    "superato la baseline oltre la soglia minima richiesta."
+                )
+
+            selection_metrics = st.columns(4)
+            selection_metrics[0].metric(
+                "Encoding selezionato", selected_encoding_label
+            )
+            selection_metrics[1].metric(
+                "Fattore di rescaling t",
+                (
+                    f"{payload['rescaling_factor']:g}"
+                    if selected_is_stereographic
+                    else "Non applicabile"
+                ),
+            )
+            selection_metrics[2].metric(
+                "Balanced accuracy di validazione",
+                f"{100.0 * selection['validation_accuracy']:.2f}%",
+            )
+            selection_metrics[3].metric(
+                "Vantaggio sulla baseline",
+                f"{100.0 * selection['improvement']:+.2f} punti %",
+            )
+            st.caption(
+                "La scelta è stata effettuata esclusivamente sul training set mediante "
+                f"{selection['protocol']} ({selection['tuning_samples']} campioni). Il test "
+                "set non è stato consultato. Per evitare una scelta dovuta al rumore, lo "
+                "stereografico deve migliorare la baseline di oltre "
+                f"{100.0 * selection['minimum_gain']:.2f} punti percentuali."
+            )
+
+            candidate_rows = []
+            for candidate in selection["candidates"]:
+                is_selected = candidate["key"] == selection["selected_key"]
+                if is_selected:
+                    candidate_status = "✓ Selezionato"
+                elif candidate["available"]:
+                    candidate_status = "Disponibile"
+                else:
+                    candidate_status = "Non disponibile"
+                candidate_rows.append(
                     {
-                        "Seed": record["seed"],
-                        "Balanced accuracy": record["metrics"]["balanced_accuracy"],
-                        "Accuratezza": record["metrics"]["accuracy"],
-                        "F1-score macro": record["metrics"]["f1_macro"],
-                        "Kappa di Cohen": record["metrics"]["cohen_kappa"],
-                        "Backend PGM": record["computational_backend"],
-                        "Encoding": record["encoding"],
-                        "Fattore t": record["rescaling_factor"],
+                        "Encoding": (
+                            "Encoding in ampiezza normalizzato"
+                            if candidate["encoding"] == "amplit"
+                            else "Stereografico + encoding in ampiezza"
+                        ),
+                        "Fattore t": (
+                            "—"
+                            if candidate["rescaling_factor"] is None
+                            else f"{candidate['rescaling_factor']:g}"
+                        ),
+                        "Feature dopo PCA": candidate["base_dimension"],
+                        "Dimensione encoding": candidate["encoded_dimension"],
+                        "Balanced accuracy validazione": (
+                            f"{100.0 * candidate['validation_accuracy']:.2f}%"
+                            if candidate["available"]
+                            else "—"
+                        ),
+                        "Deviazione standard": (
+                            f"{100.0 * candidate['validation_std']:.2f} punti %"
+                            if candidate["available"]
+                            else "—"
+                        ),
+                        "Valutatore PGM": candidate["evaluators"] or "—",
+                        "Stato": candidate_status,
                     }
                 )
-            st.dataframe(
-                pd.DataFrame(robust_rows),
-                hide_index=True,
-                width="stretch",
-                column_config={
-                    name: st.column_config.NumberColumn(format="%.4f")
-                    for name in (
-                        "Balanced accuracy",
-                        "Accuratezza",
-                        "F1-score macro",
-                        "Kappa di Cohen",
-                    )
-                },
-            )
-
-        selection = payload["encoding_selection"]
-        selected_is_stereographic = payload["encoding"] == "stereo"
-        selected_encoding_label = (
-            "Stereografico + encoding in ampiezza"
-            if selected_is_stereographic
-            else "Encoding in ampiezza normalizzato"
-        )
-        if selected_is_stereographic:
-            st.success(
-                "Selezione automatica completata: è stato scelto l'encoding "
-                "stereografico con fattore di rescaling "
-                f"t = {payload['rescaling_factor']:g}. Questa configurazione viene "
-                "usata nel training finale, nei tre classificatori, nel circuito e "
-                "nelle eventuali esecuzioni su simulatore o QPU."
-            )
-        else:
-            st.success(
-                "Selezione automatica completata: è stato scelto l'encoding in "
-                "ampiezza con normalizzazione L2. Nessun candidato stereografico ha "
-                "superato la baseline oltre la soglia minima richiesta."
-            )
-
-        selection_metrics = st.columns(4)
-        selection_metrics[0].metric(
-            "Encoding selezionato", selected_encoding_label
-        )
-        selection_metrics[1].metric(
-            "Fattore di rescaling t",
-            (
-                f"{payload['rescaling_factor']:g}"
-                if selected_is_stereographic
-                else "Non applicabile"
-            ),
-        )
-        selection_metrics[2].metric(
-            "Balanced accuracy di validazione",
-            f"{100.0 * selection['validation_accuracy']:.2f}%",
-        )
-        selection_metrics[3].metric(
-            "Vantaggio sulla baseline",
-            f"{100.0 * selection['improvement']:+.2f} punti %",
-        )
-        st.caption(
-            "La scelta è stata effettuata esclusivamente sul training set mediante "
-            f"{selection['protocol']} ({selection['tuning_samples']} campioni). Il test "
-            "set non è stato consultato. Per evitare una scelta dovuta al rumore, lo "
-            "stereografico deve migliorare la baseline di oltre "
-            f"{100.0 * selection['minimum_gain']:.2f} punti percentuali."
-        )
-
-        candidate_rows = []
-        for candidate in selection["candidates"]:
-            is_selected = candidate["key"] == selection["selected_key"]
-            if is_selected:
-                candidate_status = "✓ Selezionato"
-            elif candidate["available"]:
-                candidate_status = "Disponibile"
-            else:
-                candidate_status = "Non disponibile"
-            candidate_rows.append(
-                {
-                    "Encoding": (
-                        "Encoding in ampiezza normalizzato"
-                        if candidate["encoding"] == "amplit"
-                        else "Stereografico + encoding in ampiezza"
-                    ),
-                    "Fattore t": (
-                        "—"
-                        if candidate["rescaling_factor"] is None
-                        else f"{candidate['rescaling_factor']:g}"
-                    ),
-                    "Feature dopo PCA": candidate["base_dimension"],
-                    "Dimensione encoding": candidate["encoded_dimension"],
-                    "Balanced accuracy validazione": (
-                        f"{100.0 * candidate['validation_accuracy']:.2f}%"
-                        if candidate["available"]
-                        else "—"
-                    ),
-                    "Deviazione standard": (
-                        f"{100.0 * candidate['validation_std']:.2f} punti %"
-                        if candidate["available"]
-                        else "—"
-                    ),
-                    "Valutatore PGM": candidate["evaluators"] or "—",
-                    "Stato": candidate_status,
-                }
-            )
-        with st.expander(
-            "Confronto degli encoding sul training set", expanded=False
-        ):
+            st.markdown("**Confronto degli encoding sul training set**")
             st.dataframe(
                 pd.DataFrame(candidate_rows),
                 hide_index=True,
@@ -3398,127 +3421,50 @@ if active_page == PAGE_PGM:
                 "score equivalenti delle tre formulazioni."
             )
 
-        accuracy_columns = st.columns(3)
-        for column, method in zip(accuracy_columns, ("c-PGM", "k-PGM", "r-PGM")):
-            accuracy = accuracy_score(y_test, results[method].predictions)
-            column.metric(
-                f"Accuratezza {method} · seed di riferimento",
-                f"{100.0 * accuracy:.4f}%",
+            encoding_preprocessing = (
+                f"mappa stereografica con t={payload['rescaling_factor']:g}, seguita "
+                "dalla preparazione in ampiezza"
+                if selected_is_stereographic
+                else "normalizzazione L2 e preparazione in ampiezza"
+            )
+            st.caption(
+                f"Dataset caricato da: {payload['source_used']}. Preprocessing finale: "
+                f"imputazione mediana, {payload['feature_transform']}, min-max [0.001, 1] e "
+                f"{encoding_preprocessing}. Ogni trasformazione dipendente dai dati e la "
+                "scelta dell'encoding sono apprese solo sul training set."
+            )
+            encoding_columns = st.columns(4)
+            encoding_columns[0].metric("Feature originali", payload["raw_d"])
+            encoding_columns[1].metric("Feature dopo PCA", payload["base_d"])
+            encoding_columns[2].metric("Dimensione encoding", payload["d"])
+            encoding_columns[3].metric(
+                "Varianza PCA conservata",
+                (
+                    f"{100.0 * payload['explained_variance_ratio']:.2f}%"
+                    if payload["base_d"] < payload["raw_d"]
+                    else "100% (nessuna PCA)"
+                ),
             )
 
-        all_predictions_equal = (
-            np.array_equal(results["c-PGM"].predictions, results["k-PGM"].predictions)
-            and np.array_equal(results["c-PGM"].predictions, results["r-PGM"].predictions)
-        )
-        pairwise_differences = {
-            "c-PGM / k-PGM": float(
-                np.max(np.abs(results["c-PGM"].scores - results["k-PGM"].scores))
-            ),
-            "c-PGM / r-PGM": float(
-                np.max(np.abs(results["c-PGM"].scores - results["r-PGM"].scores))
-            ),
-            "k-PGM / r-PGM": float(
-                np.max(np.abs(results["k-PGM"].scores - results["r-PGM"].scores))
-            ),
-        }
-        maximum_score_difference = max(pairwise_differences.values())
-        kernel_equivalent_methods = tuple(
-            payload.get("kernel_equivalent_methods", ())
-        )
-        independent_methods = tuple(payload.get("independent_methods", ()))
-        if kernel_equivalent_methods:
-            if all_predictions_equal:
-                st.success(
-                    "Classificazione completata con la politica di feature richiesta: le tre "
-                    f"formulazioni restituiscono le stesse predizioni sui {len(y_test)} "
-                    "campioni di test."
+        with classification_tab:
+            accuracy_columns = st.columns(3)
+            for column, method in zip(accuracy_columns, ("c-PGM", "k-PGM", "r-PGM")):
+                accuracy = accuracy_score(y_test, results[method].predictions)
+                column.metric(
+                    f"Accuratezza {method} · seed di riferimento",
+                    f"{100.0 * accuracy:.4f}%",
                 )
-            else:
-                st.warning(
-                    "Una formulazione calcolata esplicitamente non coincide con il "
-                    "backend esatto scelto su tutti i campioni. Il caso può essere "
-                    "numericamente quasi degenere: consulta la diagnostica."
-                )
-            st.info(
-                f"Backend adattivo attivo: {select_payload_backend(payload)}. "
-                + ", ".join(independent_methods)
-                + " è stato calcolato direttamente; "
-                + ", ".join(kernel_equivalent_methods)
-                + " sono stati valutati mediante l'identità esatta delle Gram matrix "
-                f"con {select_payload_backend(payload)}, senza costruire le rispettive "
-                "matrici. Gli zeri negli "
-                "scarti che coinvolgono questi metodi derivano quindi dall'equivalenza "
-                "matematica, non da tre diagonalizzazioni duplicate."
-            )
-        elif all_predictions_equal:
-            st.success(
-                "Verifica superata: le predizioni dei tre metodi sono identiche su tutti "
-                f"i {len(y_test)} campioni di test. Scarto massimo tra score: "
-                f"{maximum_score_difference:.3e}."
-            )
-        else:
-            st.warning(
-                "Le predizioni non coincidono tutte. Controlla la soglia spettrale e gli "
-                "scarti tra score: il caso può essere numericamente quasi degenere."
-            )
 
-        display_table = table.copy()
-        display_table["Accuratezza"] = display_table["Accuratezza"].map(
-            lambda value: f"{100.0 * value:.4f}%"
-        )
-        display_table["Accordo con c-PGM"] = display_table["Accordo con c-PGM"].map(
-            lambda value: f"{100.0 * value:.2f}%"
-        )
-        display_table["Training (s)"] = display_table["Training (s)"].map(
-            lambda value: "—" if pd.isna(value) else f"{value:.6f}"
-        )
-        display_table["Predizione (s)"] = display_table["Predizione (s)"].map(
-            lambda value: "—" if pd.isna(value) else f"{value:.6f}"
-        )
-        st.dataframe(display_table, hide_index=True, width="stretch")
-        encoding_preprocessing = (
-            f"mappa stereografica con t={payload['rescaling_factor']:g}, seguita "
-            "dalla preparazione in ampiezza"
-            if selected_is_stereographic
-            else "normalizzazione L2 e preparazione in ampiezza"
-        )
-        st.caption(
-            f"Dataset caricato da: {payload['source_used']}. Preprocessing finale: "
-            f"imputazione mediana, {payload['feature_transform']}, min-max [0.001, 1] e "
-            f"{encoding_preprocessing}. Ogni trasformazione dipendente dai dati e la "
-            "scelta dell'encoding sono apprese solo sul training set."
-        )
-        encoding_columns = st.columns(4)
-        encoding_columns[0].metric("Feature originali", payload["raw_d"])
-        encoding_columns[1].metric("Feature dopo PCA", payload["base_d"])
-        encoding_columns[2].metric("Dimensione encoding", payload["d"])
-        encoding_columns[3].metric(
-            "Varianza PCA conservata",
-            (
-                f"{100.0 * payload['explained_variance_ratio']:.2f}%"
-                if payload["base_d"] < payload["raw_d"]
-                else "100% (nessuna PCA)"
-            ),
-        )
-
-        actual_circuit_resources = resources_for_dataset(
-            payload["d"],
-            copies,
-            payload["class_count"],
-            exact_qubit_limit=EXACT_CIRCUIT_QUBIT_LIMIT,
-        )
-        if not actual_circuit_resources.exact_materialization_allowed:
             classical_predictions = results[select_payload_backend(payload)].predictions
             classical_classes = np.unique(payload["y_train"])
             classical_correct = classical_predictions == y_test
             classical_counts, classical_percentages = confusion_frames(
                 y_test, classical_predictions, classical_classes
             )
-            st.markdown("#### Classificazione test (calcolo classico adattivo)")
             st.write(
-                "Questa valutazione non richiede la costruzione del circuito. Ogni riga "
-                "confronta la classe reale con la predizione comune a c-PGM, k-PGM e "
-                "r-PGM."
+                "Classificazione dello split di riferimento con il calcolo classico "
+                "adattivo, senza costruire il circuito. Ogni riga confronta la classe "
+                "reale con la predizione comune a c-PGM, k-PGM e r-PGM."
             )
             classical_metrics = st.columns(3)
             classical_metrics[0].metric("Campioni test", f"{len(y_test):,}")
@@ -3549,50 +3495,126 @@ if active_page == PAGE_PGM:
             with st.expander("Risultato di ogni campione", expanded=False):
                 st.dataframe(classical_rows, hide_index=True, width="stretch")
 
-        with st.expander("Diagnostica numerica", expanded=False):
-            st.dataframe(
-                pd.DataFrame(
-                    [
-                        {"Confronto": name, "Scarto massimo assoluto score": difference}
-                        for name, difference in pairwise_differences.items()
-                    ]
+            if actual_circuit_resources.exact_materialization_allowed:
+                st.caption(
+                    "Il laboratorio quantistico riporta la classificazione dello stesso "
+                    "split ottenuta dalle probabilità del circuito."
+                )
+        with equivalence_tab:
+            all_predictions_equal = (
+                np.array_equal(results["c-PGM"].predictions, results["k-PGM"].predictions)
+                and np.array_equal(results["c-PGM"].predictions, results["r-PGM"].predictions)
+            )
+            pairwise_differences = {
+                "c-PGM / k-PGM": float(
+                    np.max(np.abs(results["c-PGM"].scores - results["k-PGM"].scores))
                 ),
+                "c-PGM / r-PGM": float(
+                    np.max(np.abs(results["c-PGM"].scores - results["r-PGM"].scores))
+                ),
+                "k-PGM / r-PGM": float(
+                    np.max(np.abs(results["k-PGM"].scores - results["r-PGM"].scores))
+                ),
+            }
+            maximum_score_difference = max(pairwise_differences.values())
+            kernel_equivalent_methods = tuple(
+                payload.get("kernel_equivalent_methods", ())
+            )
+            independent_methods = tuple(payload.get("independent_methods", ()))
+            if kernel_equivalent_methods:
+                if all_predictions_equal:
+                    st.success(
+                        "Classificazione completata con la politica di feature richiesta: le tre "
+                        f"formulazioni restituiscono le stesse predizioni sui {len(y_test)} "
+                        "campioni di test."
+                    )
+                else:
+                    st.warning(
+                        "Una formulazione calcolata esplicitamente non coincide con il "
+                        "backend esatto scelto su tutti i campioni. Il caso può essere "
+                        "numericamente quasi degenere: consulta la diagnostica."
+                    )
+                st.info(
+                    f"Backend adattivo attivo: {select_payload_backend(payload)}. "
+                    + ", ".join(independent_methods)
+                    + " è stato calcolato direttamente; "
+                    + ", ".join(kernel_equivalent_methods)
+                    + " sono stati valutati mediante l'identità esatta delle Gram matrix "
+                    f"con {select_payload_backend(payload)}, senza costruire le rispettive "
+                    "matrici. Gli zeri negli "
+                    "scarti che coinvolgono questi metodi derivano quindi dall'equivalenza "
+                    "matematica, non da tre diagonalizzazioni duplicate."
+                )
+            elif all_predictions_equal:
+                st.success(
+                    "Verifica superata: le predizioni dei tre metodi sono identiche su tutti "
+                    f"i {len(y_test)} campioni di test. Scarto massimo tra score: "
+                    f"{maximum_score_difference:.3e}."
+                )
+            else:
+                st.warning(
+                    "Le predizioni non coincidono tutte. Controlla la soglia spettrale e gli "
+                    "scarti tra score: il caso può essere numericamente quasi degenere."
+                )
+
+            display_table = table.copy()
+            display_table["Accuratezza"] = display_table["Accuratezza"].map(
+                lambda value: f"{100.0 * value:.4f}%"
+            )
+            display_table["Accordo con c-PGM"] = display_table["Accordo con c-PGM"].map(
+                lambda value: f"{100.0 * value:.2f}%"
+            )
+            display_table["Training (s)"] = display_table["Training (s)"].map(
+                lambda value: "—" if pd.isna(value) else f"{value:.6f}"
+            )
+            display_table["Predizione (s)"] = display_table["Predizione (s)"].map(
+                lambda value: "—" if pd.isna(value) else f"{value:.6f}"
+            )
+            st.dataframe(display_table, hide_index=True, width="stretch")
+            with st.expander("Diagnostica numerica", expanded=False):
+                st.dataframe(
+                    pd.DataFrame(
+                        [
+                            {"Confronto": name, "Scarto massimo assoluto score": difference}
+                            for name, difference in pairwise_differences.items()
+                        ]
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                )
+                st.write(
+                    {
+                        method: {
+                            "rank": result.rank,
+                            "soglia_spettrale": result.spectral_threshold,
+                            "autovalore_minimo_grezzo": result.minimum_eigenvalue,
+                            "errore_massimo_norma_feature": result.maximum_feature_norm_error,
+                        }
+                        for method, result in results.items()
+                    }
+                )
+
+            actual_rank = results["k-PGM"].rank
+            actual_complexities = paper_complexities(
+                n_train=len(payload["y_train"]),
+                dimension=payload["d"],
+                copies=copies,
+                class_count=payload["class_count"],
+                gram_rank=actual_rank,
+            )
+            st.markdown("#### Complessità con i valori effettivi del run")
+            st.dataframe(
+                complexity_frame(actual_complexities),
                 hide_index=True,
                 width="stretch",
             )
-            st.write(
-                {
-                    method: {
-                        "rank": result.rank,
-                        "soglia_spettrale": result.spectral_threshold,
-                        "autovalore_minimo_grezzo": result.minimum_eigenvalue,
-                        "errore_massimo_norma_feature": result.maximum_feature_norm_error,
-                    }
-                    for method, result in results.items()
-                }
+            st.caption(
+                "I tempi osservati dipendono da BLAS, CPU, cache e carico della macchina; le "
+                "classi di complessità descrivono invece la crescita asintotica del paper. "
+                "L'implementazione usa decomposizioni a rank ridotto e non materializza le N "
+                "matrici densità, quindi la colonna 'Stato modello' non coincide con il bound "
+                "di memoria della costruzione didattica del paper."
             )
-
-        actual_rank = results["k-PGM"].rank
-        actual_complexities = paper_complexities(
-            n_train=len(payload["y_train"]),
-            dimension=payload["d"],
-            copies=copies,
-            class_count=payload["class_count"],
-            gram_rank=actual_rank,
-        )
-        st.markdown("#### Complessità con i valori effettivi del run")
-        st.dataframe(
-            complexity_frame(actual_complexities),
-            hide_index=True,
-            width="stretch",
-        )
-        st.caption(
-            "I tempi osservati dipendono da BLAS, CPU, cache e carico della macchina; le "
-            "classi di complessità descrivono invece la crescita asintotica del paper. "
-            "L'implementazione usa decomposizioni a rank ridotto e non materializza le N "
-            "matrici densità, quindi la colonna 'Stato modello' non coincide con il bound "
-            "di memoria della costruzione didattica del paper."
-        )
 
         render_open_lab_link("open_lab_from_results")
     elif saved_run:
