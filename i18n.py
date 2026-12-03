@@ -85,18 +85,19 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Non assegnata": "Unassigned",
     "Versione": "Version",
     "Che cosa significa 'equivalenti'?": "What does ‘equivalent’ mean?",
-    "Sezione 1": "Section 1",
+    "Sezione 1 · opzionale": "Section 1 · optional",
     "Sezione 2": "Section 2",
-    "Sezione 3 · opzionale": "Section 3 · optional",
-    "Sezione 4": "Section 4",
-    "Sezione 5 · laboratorio quantistico": "Section 5 · quantum laboratory",
+    "Sezione 3 · laboratorio quantistico": "Section 3 · quantum laboratory",
+    "### Dati e parametri PGM": "### Data and PGM parameters",
+    "Catalogo dei dataset disponibili": "Available dataset catalogue",
+    "### Dimensioni e fattibilità": "### Dimensions and feasibility",
+    "Complessità e condizioni dell'articolo": "Complexity and conditions from the paper",
+    "Stato della configurazione": "Configuration status",
+    "Backend oltre il budget": "Backend over budget",
+    "Run PGM aggiornato": "PGM run up to date",
+    "Run PGM da rieseguire": "PGM run must be rerun",
+    "Run PGM non ancora eseguito": "PGM run not yet executed",
     "Documentazione": "Documentation",
-    "Seleziona dati e copie oppure carica un file personale; ogni scelta resta modificabile.": (
-        "Select data and copies or upload your own file; every choice remains editable."
-    ),
-    "Verifica subito fattibilità classica, dimensione del circuito e limiti di sicurezza.": (
-        "Immediately check classical feasibility, circuit size, and safety limits."
-    ),
     "Avvia soltanto i benchmark che desideri; questa sezione non esegue automaticamente la PGM principale.": (
         "Run only the benchmarks you want; this section never runs the main PGM automatically."
     ),
@@ -109,7 +110,6 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Manuale bilingue aggiornato con flusso operativo, interpretazione dei risultati, circuito e provider.": (
         "Updated bilingual manual covering the workflow, result interpretation, circuit, and providers."
     ),
-    "1. Scegli il dataset": "1. Choose a dataset",
     "Carica un dataset personale": "Upload your own dataset",
     "Trascina il file oppure clicca per sceglierlo": (
         "Drag the file here or click to browse"
@@ -155,7 +155,6 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Numero di seed di valutazione": "Number of evaluation seeds",
     "Prior di classe": "Class prior",
     "Soglia spettrale (tol)": "Spectral threshold (tol)",
-    "2. Controlla le dimensioni prima del calcolo": "2. Check dimensions before running",
     "Mappa delle attività": "Activity map",
     "### Mappa delle attività": "### Activity map",
     "① Valutazione PGM": "① PGM evaluation",
@@ -247,8 +246,8 @@ EXACT_TRANSLATIONS: dict[str, str] = {
         "Run multi-seed evaluation (circuit not materialized)"
     ),
     "3. Risultati": "3. Results",
-    "3. Confronto con altri classificatori": (
-        "3. Comparison with other classifiers"
+    "1. Confronto con altri classificatori": (
+        "1. Comparison with other classifiers"
     ),
     "Avvia la valutazione PGM multi-seed": (
         "Run the multi-seed PGM evaluation"
@@ -273,7 +272,7 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Full comparison sui dataset binari": (
         "Full comparison on binary datasets"
     ),
-    "4. Risultati PGM": "4. PGM results",
+    "2. Risultati PGM": "2. PGM results",
     "Varianza PCA conservata": "PCA variance retained",
     "100% (nessuna PCA)": "100% (no PCA)",
     "Campioni test": "Test samples",
@@ -287,8 +286,7 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "soglia_spettrale": "spectral_threshold",
     "autovalore_minimo_grezzo": "raw_minimum_eigenvalue",
     "errore_massimo_norma_feature": "maximum_feature_norm_error",
-    "4. Circuito quantistico della PGM": "4. PGM quantum circuit",
-    "5. Circuito quantistico della PGM": "5. PGM quantum circuit",
+    "3. Circuito quantistico della PGM": "3. PGM quantum circuit",
     "Sintetizza il circuito": "Synthesize the circuit",
     "Ottimizza e certifica": "Optimize and certify",
     "Strumenti quantistici non attivi per questa configurazione": (
@@ -758,6 +756,12 @@ NORMALIZED_TRANSLATIONS: dict[str, str] = {
 # class labels, or backend names are only known at runtime.  Longer fragments are
 # applied first to prevent partial replacements.
 PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
+    (", solo schema", ", schematic only"),
+    ("Circuito: ", "Circuit: "),
+    ("seed di valutazione", "evaluation seeds"),
+    ("seed iniziale", "initial seed"),
+    ("prior uniformi", "uniform priors"),
+    ("prior empirici", "empirical priors"),
     ("Scarica la guida completa nella lingua attiva: contiene il percorso passo passo, illustrazioni dell'interfaccia, interpretazione statistica, circuito quantistico, provider, privacy e risoluzione dei problemi.", "Download the complete guide in the active language: it includes the step-by-step workflow, interface illustrations, statistical interpretation, quantum circuit, providers, privacy, and troubleshooting."),
     ("La guida PDF è temporaneamente in aggiornamento. Dettaglio:", "The PDF guide is temporarily being updated. Details:"),
     ("La guida deve essere aggiornata alla versione corrente dell'app.", "The guide must be updated to the current app version."),
@@ -1360,8 +1364,8 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
         "This command runs",
     ),
     (
-        "split stratificati e produce i risultati della sezione 4.",
-        "stratified splits and produces the Section 4 results.",
+        "split stratificati e produce i risultati della sezione 2.",
+        "stratified splits and produces the Section 2 results.",
     ),
     (
         "Il circuito usa soltanto lo split di riferimento con seed",
@@ -1398,8 +1402,8 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
         "The PGM and its features are never modified automatically.",
     ),
     (
-        "Per attivare il circuito esatto con le copie e le classi correnti, abilita volontariamente la PCA nella sezione 1 e imposta al massimo",
-        "To enable the exact circuit with the current copies and classes, explicitly enable PCA in Section 1 and set at most",
+        "Per attivare il circuito esatto con le copie e le classi correnti, abilita volontariamente la PCA nella barra laterale e imposta al massimo",
+        "To enable the exact circuit with the current copies and classes, explicitly enable PCA in the sidebar and set at most",
     ),
     (
         "In alternativa riduci il numero di copie.",
@@ -1548,6 +1552,7 @@ class LocalizedStreamlit:
         "warning",
         "error",
         "toast",
+        "badge",
     }
     _WIDGET_METHODS = {
         "button",

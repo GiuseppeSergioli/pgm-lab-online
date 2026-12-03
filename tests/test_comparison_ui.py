@@ -10,11 +10,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 class ComparisonUiTests(unittest.TestCase):
     def test_comparison_is_between_preflight_and_pgm_results(self) -> None:
         source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
-        preflight = source.index('"2. Controlla le dimensioni prima del calcolo"')
-        comparison = source.index('"3. Confronto con altri classificatori"')
+        preflight = source.index('key="feasibility_overview"')
+        comparison = source.index('"1. Confronto con altri classificatori"')
         run_button = source.index('key="run_multiseed_pgm"')
-        results = source.index('"4. Risultati PGM"')
-        circuit = source.index('"5. Circuito quantistico della PGM"')
+        results = source.index('"2. Risultati PGM"')
+        circuit = source.index('"3. Circuito quantistico della PGM"')
         self.assertLess(preflight, comparison)
         self.assertLess(comparison, run_button)
         self.assertLess(run_button, results)
