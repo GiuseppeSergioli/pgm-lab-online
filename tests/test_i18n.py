@@ -76,9 +76,9 @@ class InternationalizationTests(unittest.TestCase):
         intro = (
             "Confronto riproducibile tra **c-PGM**, **k-PGM** e **r-PGM (Rc-PGM)**. "
             "La classificazione conserva tutte le feature salvo riduzione PCA richiesta "
-            "esplicitamente dall'utente e usa il backend esatto meno oneroso tra k-PGM e "
-            "r-PGM. Le prestazioni sono aggregate su più split stratificati mediante media "
-            "e deviazione standard. Sul solo training set, l'app sceglie l'encoding e il "
+            "esplicitamente dall'utente e usa il backend esatto meno oneroso tra r-PGM, "
+            "k-PGM con feature esplicite e k-PGM denso. Le prestazioni sono aggregate su "
+            "più split stratificati mediante media e deviazione standard. Sul solo training set, l'app sceglie l'encoding e il "
             "fattore di rescaling; quando le dimensioni lo consentono costruisce anche il "
             "circuito quantistico della PGM mediante una dilatazione di Naimark."
         )
@@ -234,18 +234,18 @@ class InternationalizationTests(unittest.TestCase):
         ):
             self.assertEqual(translate_text(italian, "en"), english)
         caption = (
-            "Condizioni di vantaggio dell'Rc-PGM sul k-PGM denso dell'articolo "
-            "revisionato, valutate con N stimato e r_Gc = min(N, d_sym). Il backend "
+            "Condizioni di vantaggio dell'Rc-PGM sul k-PGM denso dell'articolo, "
+            "valutate con N stimato e r_Gc = min(N, d_sym). Il backend "
             "viene scelto confrontando i proxy di training più predizione sul test set "
             "di Rc-PGM, k-PGM con feature esplicite e k-PGM denso: le tre "
             "realizzazioni danno lo stesso classificatore."
         )
         translated = translate_text(caption, "en")
-        self.assertIn("revised paper", translated)
+        self.assertIn("paper", translated)
         self.assertNotIn("realizzazioni", translated)
         table_caption = translate_text(
             "Le formule e la memoria asintotica seguono le Tabelle 1, 2, 5 e 6 "
-            "dell'articolo revisionato. I proxy sono conteggi dei termini dominanti, "
+            "dell'articolo. I proxy sono conteggi dei termini dominanti, "
             "non FLOP misurati. Prima del run, per k-PGM si usa il limite superiore "
             "r_Gc = min(N, d_sym); dopo il run compare il rank effettivo.",
             "en",

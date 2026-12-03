@@ -687,16 +687,16 @@ NORMALIZED_TRANSLATIONS: dict[str, str] = {
     (
         "Confronto riproducibile tra **c-PGM**, **k-PGM** e **r-PGM (Rc-PGM)**. "
         "La classificazione conserva tutte le feature salvo riduzione PCA richiesta "
-        "esplicitamente dall'utente e usa il backend esatto meno oneroso tra k-PGM e "
-        "r-PGM. Le prestazioni sono aggregate su più split stratificati mediante media "
+        "esplicitamente dall'utente e usa il backend esatto meno oneroso tra r-PGM, "
+        "k-PGM con feature esplicite e k-PGM denso. Le prestazioni sono aggregate su più split stratificati mediante media "
         "e deviazione standard. Sul solo training set, l'app sceglie l'encoding e il "
         "fattore di rescaling; quando le dimensioni lo consentono costruisce anche il "
         "circuito quantistico della PGM mediante una dilatazione di Naimark."
     ): (
         "Reproducible comparison of **c-PGM**, **k-PGM**, and **r-PGM (Rc-PGM)**. "
         "Classification retains every feature unless the user explicitly requests "
-        "PCA reduction, and it uses the least expensive exact backend between k-PGM "
-        "and r-PGM. Performance is aggregated over several stratified splits using "
+        "PCA reduction, and it uses the least expensive exact backend among r-PGM, "
+        "k-PGM with explicit features, and dense k-PGM. Performance is aggregated over several stratified splits using "
         "mean and standard deviation. Using training data only, the app selects the "
         "encoding and rescaling factor; when dimensions permit, it also builds the "
         "PGM quantum circuit through a Naimark dilation."
@@ -704,10 +704,13 @@ NORMALIZED_TRANSLATIONS: dict[str, str] = {
     (
         "- **c-PGM** costruisce esplicitamente il tensore di dimensione $d^c$. "
         "- **k-PGM** usa il kernel omogeneo $\\langle x,z\\rangle^c$ e una matrice "
-        "$N\\times N$. - **r-PGM** usa la base simmetrica minima di dimensione "
+        "$N\\times N$. - **k-PGM con feature esplicite** ottiene la stessa "
+        "decomposizione della matrice $N\\times N$ dalle feature simmetriche "
+        "esplicite di dimensione $d_{sym}$, senza costruirla; conviene quando "
+        "$d_{sym}<N$. - **r-PGM** usa la base simmetrica minima di dimensione "
         "$d_{sym}=\\binom{d+c-1}{c}$. L'equivalenza teorica riguarda gli score di "
         "classe. Durante l'uso l'app sceglie la diagonalizzazione meno onerosa tra "
-        "k-PGM e r-PGM e ricostruisce gli score delle altre formulazioni tramite la "
+        "r-PGM, k-PGM con feature esplicite e k-PGM denso e ricostruisce gli score delle altre formulazioni tramite la "
         "medesima Gram matrix, senza duplicare il costo. La suite numerica verifica "
         "separatamente l'equivalenza delle tre mappe. Il termine di completamento "
         "$P_{ker(\\sigma)}/l$ viene omesso dagli score perché è uguale per ogni classe "
@@ -716,10 +719,14 @@ NORMALIZED_TRANSLATIONS: dict[str, str] = {
         "- **c-PGM** explicitly builds the tensor representation of dimension $d^c$.\n"
         "- **k-PGM** uses the homogeneous kernel $\\langle x,z\\rangle^c$ and an "
         "$N\\times N$ matrix.\n"
+        "- **k-PGM with explicit features** obtains the same decomposition of the "
+        "$N\\times N$ matrix from the explicit symmetric features of dimension "
+        "$d_{sym}$, without building it; it pays off when $d_{sym}<N$.\n"
         "- **r-PGM** uses the minimal symmetric basis of dimension "
         "$d_{sym}=\\binom{d+c-1}{c}$.\n\n"
         "The theoretical equivalence concerns the class scores. At runtime, the app "
-        "selects the less expensive eigendecomposition between k-PGM and r-PGM and "
+        "selects the least expensive eigendecomposition among r-PGM, k-PGM with "
+        "explicit features, and dense k-PGM and "
         "reconstructs the other formulations' scores through the same Gram matrix, "
         "without duplicating the cost. The numerical suite independently verifies "
         "the equivalence of the three maps. The completion term "
@@ -818,7 +825,7 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("Valutazione PGM su", "PGM evaluation across"),
     ("seed in corso...", "seeds in progress..."),
     ("Questa sezione è indipendente dal pulsante principale. Se la abiliti, confronta la PGM con un classificatore standard sugli stessi split stratificati e sugli stessi seed. Il modello standard viene ottimizzato con una ricerca compatta sul solo training set; per ogni metrica vengono riportate media e deviazione standard.", "This section is independent of the main run button. When enabled, it compares the PGM with a standard classifier on the same stratified splits and seeds. The standard model is tuned with a compact search on training data only; mean and standard deviation are reported for every metric."),
-    ("Nel confronto, PGM indica la configurazione scelta automaticamente sul training set (encoding e, se applicabile, fattore t). c-PGM, k-PGM e r-PGM hanno la stessa decisione teorica; il calcolo usa il backend esatto meno oneroso tra k-PGM e r-PGM, senza riduzione automatica delle feature.", "In this comparison, PGM denotes the configuration selected automatically on training data (encoding and, when applicable, factor t). c-PGM, k-PGM, and r-PGM have the same theoretical decision; computation uses the least expensive exact backend between k-PGM and r-PGM, without automatic feature reduction."),
+    ("Nel confronto, PGM indica la configurazione scelta automaticamente sul training set (encoding e, se applicabile, fattore t). c-PGM, k-PGM e r-PGM hanno la stessa decisione teorica; il calcolo usa il backend esatto meno oneroso tra r-PGM, k-PGM con feature esplicite e k-PGM denso, senza riduzione automatica delle feature.", "In this comparison, PGM denotes the configuration selected automatically on training data (encoding and, when applicable, factor t). c-PGM, k-PGM, and r-PGM have the same theoretical decision; computation uses the least expensive exact backend among r-PGM, k-PGM with explicit features, and dense k-PGM, without automatic feature reduction."),
     ("Confronto appaiato su", "Paired comparison across"),
     ("Il confronto corrente usa", "The current comparison uses"),
     ("seed e fino a 3 fold di tuning interni per ciascun training set. Il full comparison usa gli stessi seed e 2 fold per contenere i tempi; i download OpenML sono memorizzati in cache.", "seeds and up to 3 internal tuning folds for each training set. The full comparison uses the same seeds and 2 folds to limit runtime; OpenML downloads are cached."),
@@ -908,7 +915,7 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("Ogni PCA e ogni confronto vengono appresi esclusivamente sul training set.", "Every PCA transform and every comparison are fitted exclusively on the training set."),
     ("La configurazione scelta sarà mostrata dopo il calcolo.", "The selected configuration will be shown after computation."),
     ("Nessuna PCA necessaria: entrambi i candidati usano tutte le feature originali; l'encoding stereografico aggiunge una coordinata.", "No PCA is needed: both candidates use all original features; stereographic encoding adds one coordinate."),
-    ("I prior empirici corrispondono a class_weight=None di qunica, quelli uniformi a class_weight='balanced'.", "Empirical priors correspond to class_weight=None in qunica, uniform priors to class_weight='balanced'."),
+    ("I prior uniformi (predefiniti) corrispondono a class_weight='balanced' di qunica, quelli empirici a class_weight=None. Con classi sbilanciate i prior empirici favoriscono la classe maggioritaria.", "Uniform priors (default) correspond to class_weight='balanced' in qunica, empirical priors to class_weight=None. With imbalanced classes, empirical priors favor the majority class."),
     ("Gli autovalori <= tol sono esclusi in tutti e tre i metodi (parametro tol di qunica).", "Eigenvalues <= tol are discarded in all three methods (qunica tol parameter)."),
     ("Riduzione automatica necessaria:", "Automatic reduction required:"),
     ("feature mediante PCA train-only. La percentuale di varianza conservata verrà mostrata dopo il calcolo.", "features using train-only PCA. The retained variance will be shown after computation."),
@@ -920,8 +927,8 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("qubit e matrice densa", "qubits and dense matrix"),
     ("La matrice esatta supera il limite prudenziale di", "The exact matrix exceeds the conservative limit of"),
     ("La classificazione classica resta disponibile; seleziona la modalità automatica quantum-ready soltanto se vuoi anche il circuito esatto, la validazione circuitale e l'esecuzione quantistica.", "Classical classification remains available. Select automatic quantum-ready mode only if you also need the exact circuit, circuit validation, and quantum execution."),
-    ("Le formule e la memoria asintotica seguono le Tabelle 1, 2, 5 e 6 dell'articolo revisionato.", "The formulas and asymptotic memory follow Tables 1, 2, 5, and 6 of the revised paper."),
-    ("Condizioni di vantaggio dell'Rc-PGM sul k-PGM denso dell'articolo revisionato, valutate con N stimato e r_Gc = min(N, d_sym).", "Advantage conditions of the Rc-PGM over the dense k-PGM from the revised paper, evaluated with the estimated N and r_Gc = min(N, d_sym)."),
+    ("Le formule e la memoria asintotica seguono le Tabelle 1, 2, 5 e 6 dell'articolo.", "The formulas and asymptotic memory follow Tables 1, 2, 5, and 6 of the paper."),
+    ("Condizioni di vantaggio dell'Rc-PGM sul k-PGM denso dell'articolo, valutate con N stimato e r_Gc = min(N, d_sym).", "Advantage conditions of the Rc-PGM over the dense k-PGM from the paper, evaluated with the estimated N and r_Gc = min(N, d_sym)."),
     ("Il backend è scelto in base agli indici di complessità asintotici dell'articolo. Per dimensioni piccole le costanti, trascurate da questi indici, possono rendere un altro backend leggermente più veloce; i risultati non cambiano, perché le tre realizzazioni definiscono lo stesso classificatore.", 'The backend is chosen from the asymptotic complexity indices of the paper. At small sizes the constants, which these indices neglect, can make another backend slightly faster; the results do not change, because the three realizations define the same classifier.'),
     ("Il backend viene scelto confrontando i proxy di training più predizione sul test set di Rc-PGM, k-PGM con feature esplicite e k-PGM denso: le tre realizzazioni danno lo stesso classificatore.", "The backend is chosen by comparing the training plus test-set prediction proxies of Rc-PGM, k-PGM with explicit features and dense k-PGM: the three realizations give the same classifier."),
     ("I proxy sono conteggi dei termini dominanti, non FLOP misurati.", "The proxies count dominant terms; they are not measured FLOPs."),

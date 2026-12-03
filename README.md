@@ -636,7 +636,8 @@ segnaposto.
 Il c-PGM esplicito cresce molto rapidamente. Prima di abilitarne la
 materializzazione, l'app stima le principali allocazioni NumPy e controlla sia il
 budget RAM scelto sia la dimensione della diagonalizzazione densa. L'app sceglie
-tra k-PGM e r-PGM senza eliminare feature automaticamente. Se anche il backend
+tra r-PGM, k-PGM con feature esplicite e k-PGM denso senza eliminare feature
+automaticamente. Se anche il backend
 meno oneroso supera il limite, il run viene bloccato prima dell'allocazione e
 l'utente può ridurre `c`, usare una macchina realmente più capiente oppure
 richiedere manualmente una PCA. Il budget RAM non viene usato per promettere

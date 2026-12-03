@@ -355,12 +355,12 @@ st = LocalizedStreamlit(_st, current_language)
 
 
 PRIOR_LABELS = {
-    "Empirici (p_j = n_j/N)": "empirical",
     "Uniformi tra classi (p_j = 1/l)": "uniform",
+    "Empirici (p_j = n_j/N)": "empirical",
 }
 
 APP_VERSION = "5.5.0"
-EXPERIMENT_CACHE_SCHEMA = "5.6.0-paper-backend-selection"
+EXPERIMENT_CACHE_SCHEMA = "5.7.0-uniform-priors"
 EXACT_CIRCUIT_QUBIT_LIMIT = 10
 ISOLATED_SYNTHESIS_QUBIT_LIMIT = 8
 FULL_GATE_DIAGRAM_LIMIT = 5_000
@@ -2001,8 +2001,8 @@ st.caption(
 st.write(
     "Confronto riproducibile tra **c-PGM**, **k-PGM** e **r-PGM (Rc-PGM)**. "
     "La classificazione conserva tutte le feature salvo riduzione PCA richiesta "
-    "esplicitamente dall'utente e usa il backend esatto meno oneroso tra k-PGM e "
-    "r-PGM. Le prestazioni sono aggregate su più split stratificati mediante media "
+    "esplicitamente dall'utente e usa il backend esatto meno oneroso tra r-PGM, "
+    "k-PGM con feature esplicite e k-PGM denso. Le prestazioni sono aggregate su più split stratificati mediante media "
     "e deviazione standard. Sul solo training set, l'app sceglie l'encoding e il "
     "fattore di rescaling; quando le dimensioni lo consentono costruisce anche il "
     "circuito quantistico della PGM mediante una dilatazione di Naimark."
@@ -2013,11 +2013,15 @@ with st.expander("Che cosa significa 'equivalenti'?", expanded=False):
         r"""
         - **c-PGM** costruisce esplicitamente il tensore di dimensione $d^c$.
         - **k-PGM** usa il kernel omogeneo $\langle x,z\rangle^c$ e una matrice $N\times N$.
+        - **k-PGM con feature esplicite** ottiene la stessa decomposizione della
+          matrice $N\times N$ dalle feature simmetriche esplicite di dimensione
+          $d_{sym}$, senza costruirla; conviene quando $d_{sym}<N$.
         - **r-PGM** usa la base simmetrica minima di dimensione
           $d_{sym}=\binom{d+c-1}{c}$.
 
         L'equivalenza teorica riguarda gli score di classe. Durante l'uso l'app sceglie
-        la diagonalizzazione meno onerosa tra k-PGM e r-PGM e ricostruisce gli score
+        la diagonalizzazione meno onerosa tra r-PGM, k-PGM con feature esplicite e
+        k-PGM denso e ricostruisce gli score
         delle altre formulazioni tramite la medesima Gram matrix, senza duplicare il
         costo. La suite numerica verifica separatamente l'equivalenza delle tre mappe.
         Il termine di completamento $P_{ker(\sigma)}/l$ viene omesso dagli score perché
@@ -2376,8 +2380,10 @@ with st.expander("Impostazioni avanzate", expanded=False):
             list(PRIOR_LABELS),
             key="class_prior_choice",
             help=(
-                "I prior empirici corrispondono a class_weight=None di qunica, "
-                "quelli uniformi a class_weight='balanced'."
+                "I prior uniformi (predefiniti) corrispondono a "
+                "class_weight='balanced' di qunica, quelli empirici a "
+                "class_weight=None. Con classi sbilanciate i prior empirici "
+                "favoriscono la classe maggioritaria."
             ),
         )
     with advanced_4:
@@ -2590,7 +2596,7 @@ st.dataframe(
     width="stretch",
 )
 st.caption(
-    "Le formule e la memoria asintotica seguono le Tabelle 1, 2, 5 e 6 dell'articolo revisionato. "
+    "Le formule e la memoria asintotica seguono le Tabelle 1, 2, 5 e 6 dell'articolo. "
     "I proxy sono conteggi dei termini dominanti, non FLOP misurati. Prima del run, "
     "per k-PGM si usa il limite superiore r_Gc = min(N, d_sym); dopo il run compare il rank effettivo. "
     "Le dimensioni mostrate usano, in modo prudenziale, il candidato di encoding "
@@ -2621,7 +2627,7 @@ st.dataframe(
     width="stretch",
 )
 st.caption(
-    "Condizioni di vantaggio dell'Rc-PGM sul k-PGM denso dell'articolo revisionato, "
+    "Condizioni di vantaggio dell'Rc-PGM sul k-PGM denso dell'articolo, "
     "valutate con N stimato e r_Gc = min(N, d_sym). Il backend viene scelto "
     "confrontando i proxy di training più predizione sul test set di Rc-PGM, "
     "k-PGM con feature esplicite e k-PGM denso: le tre realizzazioni danno lo "
@@ -2684,7 +2690,8 @@ st.caption(
     "Nel confronto, PGM indica la configurazione scelta automaticamente sul "
     "training set (encoding e, se applicabile, fattore t). c-PGM, k-PGM e r-PGM "
     "hanno la stessa decisione teorica; il calcolo usa il backend esatto meno oneroso "
-    "tra k-PGM e r-PGM, senza riduzione automatica delle feature."
+    "tra r-PGM, k-PGM con feature esplicite e k-PGM denso, senza riduzione "
+    "automatica delle feature."
 )
 comparison_enabled = st.toggle(
     "Abilita il confronto opzionale",

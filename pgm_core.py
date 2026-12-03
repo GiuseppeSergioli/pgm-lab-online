@@ -189,7 +189,7 @@ def stable_predictions(
 
 
 QUNICA_ENCODINGS = ("amplit", "stereo")
-# Absolute threshold on the spectrum of sigma (Tr sigma = 1), as in the revised
+# Absolute threshold on the spectrum of sigma (Tr sigma = 1), as in the
 # paper: a margin above the rounding error of a double-precision eigensolver.
 DEFAULT_TOLERANCE = 1e-10
 KPGM_SOLVERS = ("dense", "features", "auto")
@@ -398,7 +398,7 @@ def run_c_pgm(
     *,
     copies: int,
     classes: NDArray | None = None,
-    prior_mode: PriorMode = "empirical",
+    prior_mode: PriorMode = "uniform",
     tolerance: float = DEFAULT_TOLERANCE,
 ) -> MethodResult:
     """c-PGM: ``qunica.CPGM`` on the explicit tensor power."""
@@ -422,7 +422,7 @@ def run_r_pgm(
     *,
     copies: int,
     classes: NDArray | None = None,
-    prior_mode: PriorMode = "empirical",
+    prior_mode: PriorMode = "uniform",
     tolerance: float = DEFAULT_TOLERANCE,
 ) -> MethodResult:
     """r-PGM (Rc-PGM): ``qunica.RcPGM`` in the symmetric subspace."""
@@ -446,7 +446,7 @@ def run_k_pgm(
     *,
     copies: int,
     classes: NDArray | None = None,
-    prior_mode: PriorMode = "empirical",
+    prior_mode: PriorMode = "uniform",
     tolerance: float = DEFAULT_TOLERANCE,
     solver: str = "auto",
 ) -> MethodResult:
@@ -454,7 +454,7 @@ def run_k_pgm(
 
     ``solver`` is passed to qunica: ``"dense"`` diagonalizes the N x N weighted
     Gram matrix, ``"features"`` uses the thin SVD of the explicit degree-c
-    features (the k-PGM with explicit features of the revised paper) and
+    features (the k-PGM with explicit features of the paper) and
     ``"auto"`` chooses ``"features"`` when d_sym < N. All give the same classifier.
     """
 
@@ -477,7 +477,7 @@ def run_all_methods(
     X_test: NDArray,
     *,
     copies: int,
-    prior_mode: PriorMode = "empirical",
+    prior_mode: PriorMode = "uniform",
     tolerance: float = DEFAULT_TOLERANCE,
 ) -> dict[str, MethodResult]:
     """Run the three qunica estimators independently with common settings."""
@@ -536,7 +536,7 @@ def run_all_methods_scalable(
     X_test: NDArray,
     *,
     copies: int,
-    prior_mode: PriorMode = "empirical",
+    prior_mode: PriorMode = "uniform",
     tolerance: float = DEFAULT_TOLERANCE,
     explicit_dimension_limit: int = 512,
     memory_budget_bytes: int | None = None,
@@ -545,7 +545,7 @@ def run_all_methods_scalable(
 
     The feature map is never reduced here. :func:`complexity.select_backend`
     compares Rc-PGM, the k-PGM with explicit features and the dense k-PGM with
-    the cost proxies of the revised paper. The other named formulations expose
+    the cost proxies of the paper. The other named formulations expose
     copies of the same exact scores, because the three classifiers coincide.
     This avoids paying for identical eigendecompositions while preserving the
     public c/k/r comparison.
