@@ -44,7 +44,7 @@ class HardwareHelpersTests(unittest.TestCase):
             self.y,
             copies=1,
             prior_mode="uniform",
-            relative_tolerance=1e-11,
+            tolerance=1e-11,
         )
         self.dilation = build_naimark_dilation(measurement, exact_qubit_limit=8)
 

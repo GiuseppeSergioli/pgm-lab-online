@@ -932,7 +932,7 @@ def _construct_dilation(
     y_train: np.ndarray,
     copies: int,
     prior_mode: str,
-    relative_tolerance: float,
+    tolerance: float,
     exact_qubit_limit: int,
 ):
     measurement = build_reduced_pgm_measurement(
@@ -940,7 +940,7 @@ def _construct_dilation(
         y_train,
         copies=copies,
         prior_mode=prior_mode,
-        relative_tolerance=relative_tolerance,
+        tolerance=tolerance,
     )
     dilation = build_naimark_dilation(
         measurement,
@@ -955,7 +955,7 @@ def _construct_public_dilation_cached(
     y_train: np.ndarray,
     copies: int,
     prior_mode: str,
-    relative_tolerance: float,
+    tolerance: float,
     exact_qubit_limit: int,
 ):
     return _construct_dilation(
@@ -963,7 +963,7 @@ def _construct_public_dilation_cached(
         y_train,
         copies,
         prior_mode,
-        relative_tolerance,
+        tolerance,
         exact_qubit_limit,
     )
 
@@ -973,7 +973,7 @@ def construct_dilation_cached(
     y_train: np.ndarray,
     copies: int,
     prior_mode: str,
-    relative_tolerance: float,
+    tolerance: float,
     exact_qubit_limit: int,
     *,
     use_shared_cache: bool,
@@ -990,7 +990,7 @@ def construct_dilation_cached(
         y_train,
         copies,
         prior_mode,
-        relative_tolerance,
+        tolerance,
         exact_qubit_limit,
     )
 
@@ -2403,7 +2403,11 @@ with st.expander("Impostazioni avanzate", expanded=False):
         value=10,
         key="spectral_tolerance_choice",
         format_func=lambda exponent: f"10^-{exponent}",
-        help="Gli autovalori <= tol sono esclusi in tutti e tre i metodi (parametro tol di qunica).",
+        help=(
+            "Soglia assoluta sullo spettro di σ (traccia 1): gli autovalori <= tol "
+            "sono esclusi in tutti e tre i metodi e nel circuito quantistico "
+            "(parametro tol di qunica)."
+        ),
     )
 
 selected_feature_count = requested_feature_count(

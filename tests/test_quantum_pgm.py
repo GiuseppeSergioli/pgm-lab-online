@@ -50,7 +50,7 @@ class NaimarkDilationTests(unittest.TestCase):
             self.y_train,
             copies=2,
             prior_mode="uniform",
-            relative_tolerance=1e-11,
+            tolerance=1e-11,
         )
         total = np.sum(np.stack(measurement.effects), axis=0)
         np.testing.assert_allclose(total, np.eye(6), atol=2e-10, rtol=2e-10)
@@ -63,7 +63,7 @@ class NaimarkDilationTests(unittest.TestCase):
             self.y_train,
             copies=2,
             prior_mode="uniform",
-            relative_tolerance=1e-11,
+            tolerance=1e-11,
         )
         dilation = build_naimark_dilation(measurement, exact_qubit_limit=8)
         self.assertIsNotNone(dilation.unitary)
@@ -94,7 +94,7 @@ class NaimarkDilationTests(unittest.TestCase):
             self.y_train,
             copies=2,
             prior_mode="uniform",
-            relative_tolerance=1e-11,
+            tolerance=1e-11,
         )
         dilation = build_naimark_dilation(measurement, exact_qubit_limit=8)
         archive = dilation_npz_bytes(
@@ -118,7 +118,7 @@ class NaimarkDilationTests(unittest.TestCase):
             self.y_train,
             copies=2,
             prior_mode="uniform",
-            relative_tolerance=1e-11,
+            tolerance=1e-11,
         )
         dilation = build_naimark_dilation(measurement, exact_qubit_limit=8)
         input_dimension = dilation.resources.padded_system_dimension
@@ -152,7 +152,7 @@ class NaimarkDilationTests(unittest.TestCase):
             self.y_train,
             copies=3,
             prior_mode="empirical",
-            relative_tolerance=1e-11,
+            tolerance=1e-11,
         )
         reduced_test = symmetric_feature_map(self.X_test, 3)
         completed_scores = np.column_stack(
@@ -297,7 +297,7 @@ class NaimarkDilationTests(unittest.TestCase):
             self.y_train,
             copies=1,
             prior_mode="uniform",
-            relative_tolerance=1e-11,
+            tolerance=1e-11,
         )
         dilation = build_naimark_dilation(measurement, exact_qubit_limit=8)
         drawing = circuit_svg(dilation)
@@ -322,7 +322,7 @@ class NaimarkDilationTests(unittest.TestCase):
             payload["y_train"],
             copies=2,
             prior_mode="uniform",
-            relative_tolerance=1e-10,
+            tolerance=1e-10,
         )
         dilation = build_naimark_dilation(measurement, exact_qubit_limit=8)
         reduced_test = symmetric_feature_map(payload["X_test_encoded"], 2)
@@ -367,7 +367,7 @@ class NaimarkDilationTests(unittest.TestCase):
             self.y_train,
             copies=1,
             prior_mode="uniform",
-            relative_tolerance=1e-11,
+            tolerance=1e-11,
         )
         dilation = build_naimark_dilation(measurement, exact_qubit_limit=8)
         circuit = build_qiskit_circuit(dilation)

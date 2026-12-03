@@ -916,7 +916,7 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("La configurazione scelta sarà mostrata dopo il calcolo.", "The selected configuration will be shown after computation."),
     ("Nessuna PCA necessaria: entrambi i candidati usano tutte le feature originali; l'encoding stereografico aggiunge una coordinata.", "No PCA is needed: both candidates use all original features; stereographic encoding adds one coordinate."),
     ("I prior uniformi (predefiniti) corrispondono a class_weight='balanced' di qunica, quelli empirici a class_weight=None. Con classi sbilanciate i prior empirici favoriscono la classe maggioritaria.", "Uniform priors (default) correspond to class_weight='balanced' in qunica, empirical priors to class_weight=None. With imbalanced classes, empirical priors favor the majority class."),
-    ("Gli autovalori <= tol sono esclusi in tutti e tre i metodi (parametro tol di qunica).", "Eigenvalues <= tol are discarded in all three methods (qunica tol parameter)."),
+    ("Soglia assoluta sullo spettro di σ (traccia 1): gli autovalori <= tol sono esclusi in tutti e tre i metodi e nel circuito quantistico (parametro tol di qunica).", "Absolute threshold on the spectrum of σ (unit trace): eigenvalues <= tol are discarded in all three methods and in the quantum circuit (qunica tol parameter)."),
     ("Riduzione automatica necessaria:", "Automatic reduction required:"),
     ("feature mediante PCA train-only. La percentuale di varianza conservata verrà mostrata dopo il calcolo.", "features using train-only PCA. The retained variance will be shown after computation."),
     ("Nessuna riduzione necessaria: questa configurazione usa tutte le feature originali.", "No reduction is needed: this configuration uses all original features."),

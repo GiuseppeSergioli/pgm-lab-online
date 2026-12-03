@@ -25,7 +25,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.linalg import null_space
 
-from pgm_core import PriorMode, sample_weights, symmetric_feature_map
+from pgm_core import DEFAULT_TOLERANCE, PriorMode, sample_weights, symmetric_feature_map
 
 
 FloatArray = NDArray[np.float64]
@@ -234,9 +234,16 @@ def build_reduced_pgm_measurement(
     *,
     copies: int,
     prior_mode: PriorMode = "uniform",
-    relative_tolerance: float = 1e-10,
+    tolerance: float = DEFAULT_TOLERANCE,
 ) -> PGMMeasurement:
-    """Construct the completed PGM effects F_j in the symmetric feature space."""
+    """Construct the completed PGM effects F_j in the symmetric feature space.
+
+    The spectral truncation is the one of ``qunica.RcPGM``: sigma has unit trace,
+    the eigendirections with ``lambda > tolerance`` (absolute threshold) form the
+    support of the pseudo-inverse square root, and the projector onto all the
+    other directions, taken from the same mask, completes the POVM as
+    F_j = sigma^-1/2 p_j rho_j sigma^-1/2 + P_ker / l.
+    """
 
     X = np.asarray(X_train, dtype=np.float64)
     y = np.asarray(y_train)
@@ -244,7 +251,7 @@ def build_reduced_pgm_measurement(
         raise ValueError("X_train e y_train non sono compatibili.")
     if not np.allclose(np.linalg.norm(X, axis=1), 1.0, atol=1e-10, rtol=1e-10):
         raise ValueError("I vettori di training devono avere norma unitaria.")
-    if not 0.0 < relative_tolerance < 1.0:
+    if not 0.0 < tolerance < 1.0:
         raise ValueError("La tolleranza spettrale deve essere tra 0 e 1.")
 
     classes = np.unique(y)
@@ -255,8 +262,9 @@ def build_reduced_pgm_measurement(
     sigma = 0.5 * (sigma + sigma.T)
 
     eigenvalues, eigenvectors = np.linalg.eigh(sigma)
-    largest = float(max(eigenvalues[-1], 0.0))
-    threshold = relative_tolerance * largest
+    # Absolute threshold, as in qunica: Tr sigma = 1 and the eigenvalues lie in
+    # [0, 1], so the same tolerance has the same meaning on every dataset.
+    threshold = float(tolerance)
     keep = eigenvalues > threshold
     if not np.any(keep):
         raise np.linalg.LinAlgError("La PGM non ha supporto numerico alla soglia scelta.")

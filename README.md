@@ -414,8 +414,11 @@ In entrambi i casi il codice assegna a ciascun campione il peso
 `diag(sqrt(alpha)) K diag(sqrt(alpha))`: in questo modo l'equivalenza resta esatta
 anche con classi sbilanciate e prior uniformi.
 
-I tre metodi condividono la stessa soglia relativa sugli autovalori. Le predizioni
-usano inoltre la stessa regola deterministica per i pareggi numerici.
+I tre metodi e il circuito quantistico condividono la stessa soglia assoluta `tol`
+sugli autovalori di σ (traccia 1, default `1e-10` come nell'articolo): sono
+trattenute le direzioni con `λ > tol`, e il proiettore sulle altre, ottenuto dalla
+stessa maschera, completa il POVM con `P_ker / l`. Le predizioni usano inoltre la
+stessa regola deterministica per i pareggi numerici.
 
 ## Complessita riportate
 
