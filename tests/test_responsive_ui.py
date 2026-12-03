@@ -18,16 +18,16 @@ class ResponsiveUiConfigurationTests(unittest.TestCase):
         )
 
         self.assertEqual(configuration["theme"]["base"], "light")
-        self.assertEqual(configuration["theme"]["backgroundColor"], "#FFFFFF")
-        self.assertEqual(configuration["theme"]["textColor"], "#202531")
+        self.assertEqual(configuration["theme"]["backgroundColor"], "#F5F8FB")
+        self.assertEqual(configuration["theme"]["textColor"], "#1B2738")
         for selectable_theme in ("light", "dark"):
             self.assertEqual(
                 configuration["theme"][selectable_theme]["backgroundColor"],
-                "#FFFFFF",
+                "#F5F8FB",
             )
             self.assertEqual(
                 configuration["theme"][selectable_theme]["textColor"],
-                "#202531",
+                "#1B2738",
             )
 
     def test_app_contains_phone_and_tablet_breakpoints(self) -> None:
@@ -59,7 +59,7 @@ class ResponsiveUiConfigurationTests(unittest.TestCase):
         self.assertTrue(badge.is_file())
         self.assertGreater(badge.stat().st_size, 10_000)
         self.assertIn("BRAND_BADGE_PATH", source)
-        self.assertLess(source.index("_st.image("), source.index('"🇮🇹"'))
+        self.assertLess(source.index("_st.image("), source.index('"IT",'))
 
 
 if __name__ == "__main__":

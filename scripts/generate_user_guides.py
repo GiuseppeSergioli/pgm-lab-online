@@ -31,7 +31,7 @@ from reportlab.platypus import (
 
 
 APP_VERSION = "5.5.0"
-GUIDE_RELEASE_DATE = "2026-10-09"
+GUIDE_RELEASE_DATE = "2026-12-03"
 APP_URL = "https://pgm-lab-sergioli.streamlit.app/"
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN_X = 17 * mm
@@ -97,7 +97,7 @@ TEXTS: dict[str, GuideText] = {
         file_name="PGM_Lab_Guida_Illustrata_IT.pdf",
         title="PGM Lab",
         subtitle="Guida illustrata all'uso dell'app",
-        updated="Aggiornata alla versione 5.5.0 - 9 ottobre 2026",
+        updated="Aggiornata alla versione 5.5.0 - 3 dicembre 2026",
         sections={
             "cover_note": (
                 "Dalla scelta del dataset alla PGM, dal confronto statistico al "
@@ -117,26 +117,28 @@ TEXTS: dict[str, GuideText] = {
                 "PGM Lab confronta c-PGM, k-PGM e r-PGM, tre realizzazioni "
                 "matematicamente equivalenti del Pretty Good Measurement classifier. "
                 "L'interfaccia seleziona il backend esatto meno oneroso senza cambiare "
-                "la regola di decisione. La mappa delle attività rende visibili fin "
-                "dall'inizio valutazione, confronto e laboratorio quantistico."
+                "la regola di decisione. Dati e parametri stanno nella barra laterale e "
+                "valgono per tutte e quattro le pagine: Classificazione PGM, Confronto "
+                "classificatori, Laboratorio quantistico e Guida e teoria."
             ),
-            "ui_map": "Mappa della pagina",
+            "ui_map": "Mappa dell'interfaccia",
             "quick": "Percorso consigliato in 6 passi",
             "quick_steps": [
-                "Scegli un dataset pubblico oppure carica il tuo file.",
+                "Nella barra laterale scegli un dataset pubblico oppure carica il tuo file.",
                 "Imposta il numero di copie c e, se serve, il budget RAM.",
-                "Controlla dimensioni, backend previsto e fattibilità.",
-                "Se lo desideri, abilita il confronto opzionale della sezione 3.",
-                "Premi la valutazione multi-seed subito prima della sezione 4.",
-                "Leggi i risultati e apri soltanto gli strumenti quantum necessari.",
+                "Nella pagina Classificazione PGM controlla il box Dimensioni e fattibilità.",
+                "Premi Esegui la valutazione multi-seed e leggi le quattro schede dei risultati.",
+                "Se ti serve, apri la pagina Confronto classificatori.",
+                "Apri il Laboratorio quantistico per circuito, simulatori e QPU.",
             ],
             "language": (
-                "Le bandiere in alto a destra cambiano l'intera interfaccia. Dati, "
-                "impostazioni e risultati non vengono ricalcolati durante il cambio lingua."
+                "Il selettore IT/EN in cima alla barra laterale cambia l'intera interfaccia. "
+                "Dati, impostazioni e risultati non vengono ricalcolati durante il cambio "
+                "lingua, e restano gli stessi quando passi da una pagina all'altra."
             ),
             "upload_title": "2. Dataset pubblici e upload personale",
             "upload_intro": (
-                "Nel punto 1 apri Carica un dataset personale e trascina il file nella "
+                "Nella barra laterale apri Carica un dataset personale e trascina il file nella "
                 "zona tratteggiata. Il dataset validato compare nella tabella e nel menu "
                 "insieme ai dataset pubblici, contrassegnato dall'icona di upload."
             ),
@@ -170,7 +172,9 @@ TEXTS: dict[str, GuideText] = {
             "settings_intro": (
                 "Per impostazione predefinita il PGM usa tutte le feature selezionate. "
                 "La PCA non è mai automatica: viene applicata soltanto se l'utente attiva "
-                "Richiedi manualmente una riduzione PCA."
+                "Richiedi manualmente una riduzione PCA. Copie e budget RAM sono nella "
+                "barra laterale; quota test, seed, prior e soglia spettrale sono "
+                "nell'expander Impostazioni avanzate, che da chiuso mostra i valori in uso."
             ),
             "settings_rows": [
                 ["Numero di copie c", "potenza del kernel e ordine della mappa simmetrica"],
@@ -194,10 +198,11 @@ TEXTS: dict[str, GuideText] = {
             ),
             "results_title": "4. Eseguire la PGM e interpretare i risultati",
             "results_intro": (
-                "Dopo l'eventuale confronto opzionale, premi Esegui la valutazione "
-                "multi-seed nel riquadro subito precedente la sezione 4. Il riepilogo "
-                "usa media e deviazione standard su tutti gli split; un singolo seed "
-                "di riferimento serve soltanto per diagnostica, campioni e circuito."
+                "Nella pagina Classificazione PGM premi Esegui la valutazione multi-seed. "
+                "I risultati compaiono in quattro schede: Riepilogo multi-seed, Encoding "
+                "e rescaling, Classificazione test, Equivalenza e diagnostica. Il "
+                "riepilogo usa media e deviazione standard su tutti gli split; un singolo "
+                "seed di riferimento serve soltanto per diagnostica, campioni e circuito."
             ),
             "metrics_rows": [
                 ["Balanced accuracy", "media del recall delle classi; utile con classi sbilanciate"],
@@ -209,15 +214,19 @@ TEXTS: dict[str, GuideText] = {
                 ["ROC-AUC", "capacità di ordinamento; può non essere disponibile"],
             ],
             "read_samples": (
-                "In Risultato di ogni campione filtra corretti o errati. Confidenza è la "
+                "Nella scheda Classificazione test trovi matrici di confusione e il "
+                "risultato di ogni campione; nel laboratorio, la stessa tabella ottenuta "
+                "dal circuito permette di filtrare corretti o errati. Confidenza è la "
                 "probabilità della classe scelta; Margine è il distacco dalla seconda. "
                 "Scostamento circuito-teoria deve restare vicino alla tolleranza numerica."
             ),
             "comparison_title": "5. Confronto con altri classificatori",
             "comparison_intro": (
-                "Questa sezione è opzionale e non parte con il pulsante PGM. Abilitala, "
-                "scegli il concorrente e avvia il confronto sul dataset selezionato. I due "
-                "modelli usano gli stessi seed e gli stessi split esterni."
+                "Nella pagina Confronto classificatori scegli il tipo di confronto e il "
+                "concorrente. Dataset selezionato usa il dataset della barra laterale e "
+                "salva anche il run PGM, che diventa il run del laboratorio. Full "
+                "comparison usa tutti i dataset binari del catalogo e ignora il dataset "
+                "scelto. I modelli usano gli stessi seed e gli stessi split esterni."
             ),
             "comparison_points": [
                 "Il tuning del concorrente avviene soltanto sul training set.",
@@ -225,13 +234,15 @@ TEXTS: dict[str, GuideText] = {
                 "Verde: PGM confermata; rosso: concorrente confermato.",
                 "Giallo: direzione visibile ma intervallo al 95% include zero.",
                 "Grigio: uguaglianza numerica esatta su tutti i seed.",
-                "Full comparison ripete l'analisi sui dataset binari disponibili.",
+                "Dopo il confronto sul dataset selezionato puoi aprire subito il laboratorio.",
             ],
             "circuit_title": "6. Circuito quantistico e ottimizzazione certificata",
             "circuit_intro": (
-                "Dopo il training, l'app costruisce la POVM ridotta e la dilatazione di "
-                "Naimark U_PGM. Il registro sys contiene lo stato test codificato; la "
-                "misura del registro out restituisce l'indice della classe."
+                "Il Laboratorio quantistico usa il run PGM corrente: la riga in alto mostra "
+                "dataset, copie e seed, e segnala se i parametri sono cambiati. Dopo il "
+                "training l'app costruisce la POVM ridotta e la dilatazione di Naimark "
+                "U_PGM. Il registro sys contiene lo stato test codificato; la misura del "
+                "registro out restituisce l'indice della classe."
             ),
             "circuit_points": [
                 "La tabella bitstring-classe indica, per esempio, 000 -> classe 1.",
@@ -293,7 +304,7 @@ TEXTS: dict[str, GuideText] = {
             "final_note": (
                 "Per una prova controllata inizia con Iris, c=2 e 3 seed; passa poi a 10 "
                 "seed. Con un file personale, verifica prima la distribuzione delle classi "
-                "e una singola esecuzione, poi abilita full comparison o hardware remoto."
+                "e una singola esecuzione, poi passa al full comparison o all'hardware remoto."
             ),
             "footer": "PGM Lab - Guida italiana",
         },
@@ -304,7 +315,7 @@ TEXTS: dict[str, GuideText] = {
         file_name="PGM_Lab_Illustrated_User_Guide_EN.pdf",
         title="PGM Lab",
         subtitle="Illustrated user guide",
-        updated="Updated for version 5.5.0 - 9 October 2026",
+        updated="Updated for version 5.5.0 - 3 December 2026",
         sections={
             "cover_note": (
                 "From dataset selection to the PGM, from statistical comparison to "
@@ -324,26 +335,28 @@ TEXTS: dict[str, GuideText] = {
                 "PGM Lab compares c-PGM, k-PGM, and r-PGM, three mathematically "
                 "equivalent realizations of the Pretty Good Measurement classifier. "
                 "The interface selects the least expensive exact backend without "
-                "changing the decision rule. The activity map makes evaluation, "
-                "comparison, and the quantum laboratory visible from the start."
+                "changing the decision rule. Data and parameters live in the sidebar and "
+                "apply to all four pages: PGM classification, Classifier comparison, "
+                "Quantum laboratory, and Guide and theory."
             ),
-            "ui_map": "Page map",
+            "ui_map": "Interface map",
             "quick": "Recommended path in 6 steps",
             "quick_steps": [
-                "Choose a public dataset or upload your own file.",
+                "In the sidebar, choose a public dataset or upload your own file.",
                 "Set the copy number c and, if needed, the RAM budget.",
-                "Check dimensions, expected backend, and feasibility.",
-                "Optionally enable the classifier comparison in Section 3.",
-                "Run the multi-seed evaluation immediately before Section 4.",
-                "Read results and open only the quantum tools you need.",
+                "On the PGM classification page, check the Dimensions and feasibility box.",
+                "Press Run the multi-seed evaluation and read the four result tabs.",
+                "If needed, open the Classifier comparison page.",
+                "Open the Quantum laboratory for the circuit, simulators, and QPUs.",
             ],
             "language": (
-                "The flags in the upper-right corner switch the entire interface. Data, "
-                "settings, and results are not recomputed when the language changes."
+                "The IT/EN switch at the top of the sidebar changes the entire interface. "
+                "Data, settings, and results are not recomputed when the language changes, "
+                "and they stay the same when you move between pages."
             ),
             "upload_title": "2. Public datasets and private upload",
             "upload_intro": (
-                "In section 1, open Upload your own dataset and drag the file into the "
+                "In the sidebar, open Upload your own dataset and drag the file into the "
                 "dashed area. Once validated, it appears in the table and selector next "
                 "to public datasets, marked with an upload icon."
             ),
@@ -376,7 +389,10 @@ TEXTS: dict[str, GuideText] = {
             "settings_title": "3. Scientific settings and dimension checks",
             "settings_intro": (
                 "By default, the PGM uses every selected feature. PCA is never automatic: "
-                "it is applied only when the user enables Manually request PCA reduction."
+                "it is applied only when the user enables Manually request PCA reduction. "
+                "Copies and RAM budget are in the sidebar; test fraction, seeds, priors, "
+                "and the spectral threshold are in the Advanced settings expander, which "
+                "shows the values in use when closed."
             ),
             "settings_rows": [
                 ["Copy number c", "kernel power and symmetric-map order"],
@@ -400,9 +416,10 @@ TEXTS: dict[str, GuideText] = {
             ),
             "results_title": "4. Running the PGM and interpreting results",
             "results_intro": (
-                "After any optional comparison, press Run the multi-seed evaluation in "
-                "the panel immediately before Section 4. The summary uses mean and "
-                "standard deviation across all splits; one reference seed is used only "
+                "On the PGM classification page, press Run the multi-seed evaluation. "
+                "Results appear in four tabs: Multi-seed summary, Encoding and rescaling, "
+                "Test classification, Equivalence and diagnostics. The summary uses mean "
+                "and standard deviation across all splits; one reference seed is used only "
                 "for diagnostics, sample details, and circuit construction."
             ),
             "metrics_rows": [
@@ -415,14 +432,18 @@ TEXTS: dict[str, GuideText] = {
                 ["ROC-AUC", "ranking quality; may be unavailable for some models"],
             ],
             "read_samples": (
-                "In Result for each sample, filter correct or incorrect cases. Confidence "
+                "The Test classification tab shows confusion matrices and the result for "
+                "each sample; in the laboratory, the same table obtained from the circuit "
+                "lets you filter correct or incorrect cases. Confidence "
                 "is the probability of the selected class; Margin is the gap to the runner-"
                 "up. Circuit-theory deviation should remain near numerical tolerance."
             ),
             "comparison_title": "5. Comparison with other classifiers",
             "comparison_intro": (
-                "This section is optional and does not run with the PGM button. Enable it, "
-                "choose a competitor, and start the selected-dataset comparison. Both "
+                "On the Classifier comparison page, choose the comparison type and the "
+                "competitor. Selected dataset uses the sidebar dataset and also stores the "
+                "PGM run, which becomes the laboratory run. Full comparison uses every "
+                "binary dataset in the catalogue and ignores the selected dataset. The "
                 "models use the same seeds and outer splits."
             ),
             "comparison_points": [
@@ -431,13 +452,15 @@ TEXTS: dict[str, GuideText] = {
                 "Green: confirmed PGM win; red: confirmed competitor win.",
                 "Yellow: visible direction, but the 95% interval includes zero.",
                 "Gray: exact numerical equality on every seed.",
-                "Full comparison repeats the analysis on available binary datasets.",
+                "After a selected-dataset comparison you can open the laboratory directly.",
             ],
             "circuit_title": "6. Quantum circuit and certified optimization",
             "circuit_intro": (
-                "After training, the app constructs the reduced POVM and the Naimark "
-                "dilation U_PGM. The sys register contains the encoded test state; "
-                "measuring the out register returns the class index."
+                "The Quantum laboratory uses the current PGM run: the row at the top shows "
+                "dataset, copies, and seed, and flags changed parameters. After training, "
+                "the app constructs the reduced POVM and the Naimark dilation U_PGM. The "
+                "sys register contains the encoded test state; measuring the out register "
+                "returns the class index."
             ),
             "circuit_points": [
                 "The bitstring-to-class table shows mappings such as 000 -> class 1.",
@@ -499,7 +522,7 @@ TEXTS: dict[str, GuideText] = {
             "final_note": (
                 "For a controlled first run, use Iris, c=2, and 3 seeds, then move to 10 "
                 "seeds. With a private file, first inspect class distribution and one run; "
-                "only then enable full comparison or remote hardware."
+                "only then move to the full comparison or remote hardware."
             ),
             "footer": "PGM Lab - English user guide",
         },
@@ -694,35 +717,66 @@ def _label(drawing: Drawing, x: float, y: float, text: str, size: int = 8, color
 
 
 def ui_map_drawing(language: str) -> Drawing:
-    d = Drawing(CONTENT_WIDTH, 166)
-    d.add(Rect(0, 0, CONTENT_WIDTH, 166, rx=8, ry=8, fillColor=WHITE, strokeColor=GRID))
-    d.add(Rect(0, 143, CONTENT_WIDTH, 23, rx=8, ry=8, fillColor=NAVY, strokeColor=NAVY))
-    _label(d, 13, 151, "PGM Lab", 10, WHITE, True)
-    _label(d, CONTENT_WIDTH - 72, 151, "IT   EN", 8, HexColor("#DDE6FF"), True)
-    labels_it = [
-        ("1  Dataset", "Catalogo, upload, copie e RAM"),
-        ("2  Dimensioni", "Backend, memoria e circuito previsto"),
-        ("3  Confronto", "Benchmark opzionale e full comparison"),
-        ("4  Risultati", "Metriche, campioni e complessita"),
-        ("5  Quantum", "Circuito, ottimizzazione e provider"),
-    ]
-    labels_en = [
-        ("1  Dataset", "Catalogue, upload, copies, and RAM"),
-        ("2  Dimensions", "Backend, memory, and circuit preview"),
-        ("3  Comparison", "Optional benchmark and full comparison"),
-        ("4  Results", "Metrics, samples, and complexity"),
-        ("5  Quantum", "Circuit, optimization, and providers"),
-    ]
-    labels = labels_it if language == "it" else labels_en
-    row_colors = [BLUE, CYAN, PURPLE, GREEN, AMBER]
-    for index, ((title, subtitle), row_color) in enumerate(zip(labels, row_colors)):
-        y = 116 - 27 * index
-        d.add(Rect(12, y, 25, 18, rx=4, ry=4, fillColor=row_color, strokeColor=row_color))
-        _label(d, 19, y + 6, str(index + 1), 8, WHITE, True)
-        _label(d, 48, y + 10, title, 8, NAVY, True)
-        _label(d, 176, y + 10, subtitle, 7.5, MUTED)
-        if index < 4:
-            d.add(Line(24.5, y - 8, 24.5, y, strokeColor=GRID, strokeWidth=1.5))
+    height = 172
+    d = Drawing(CONTENT_WIDTH, height)
+    d.add(Rect(0, 0, CONTENT_WIDTH, height, rx=8, ry=8, fillColor=WHITE, strokeColor=GRID))
+    d.add(Rect(0, height - 23, CONTENT_WIDTH, 23, rx=8, ry=8, fillColor=NAVY, strokeColor=NAVY))
+    _label(d, 13, height - 15, "PGM Lab", 10, WHITE, True)
+
+    sidebar_width = 158
+    d.add(Rect(1, 1, sidebar_width, height - 25, fillColor=PALE_GRAY, strokeColor=None))
+    d.add(Line(sidebar_width + 1, 1, sidebar_width + 1, height - 24, strokeColor=GRID))
+    d.add(Rect(12, height - 44, 30, 15, rx=4, ry=4, fillColor=NAVY, strokeColor=NAVY))
+    _label(d, 21, height - 39, "IT", 7.5, WHITE, True)
+    d.add(Rect(42, height - 44, 30, 15, rx=4, ry=4, fillColor=WHITE, strokeColor=GRID))
+    _label(d, 51, height - 39, "EN", 7.5, NAVY, True)
+
+    if language == "it":
+        pages = [
+            ("Classificazione PGM", "Fattibilità, valutazione multi-seed e quattro schede di risultati"),
+            ("Confronto classificatori", "Dataset selezionato o full comparison sui dataset binari"),
+            ("Laboratorio quantistico", "Circuito, validazione, optimizer, simulatori, QPU ed export"),
+            ("Guida e teoria", "Equivalenza delle formulazioni, complessità e guida PDF"),
+        ]
+        sidebar_title = "Dati e parametri PGM"
+        sidebar_rows = [
+            "Dataset, upload, copie c, RAM, PCA",
+            "Impostazioni avanzate",
+            "Stato: backend, qubit, run",
+        ]
+    else:
+        pages = [
+            ("PGM classification", "Feasibility, multi-seed evaluation, and four result tabs"),
+            ("Classifier comparison", "Selected dataset or full comparison on binary datasets"),
+            ("Quantum laboratory", "Circuit, validation, optimizer, simulators, QPUs, and export"),
+            ("Guide and theory", "Equivalence of the formulations, complexity, and PDF guide"),
+        ]
+        sidebar_title = "PGM data and parameters"
+        sidebar_rows = [
+            "Dataset, upload, copies c, RAM, PCA",
+            "Advanced settings",
+            "Status: backend, qubits, run",
+        ]
+
+    for index, (title, _) in enumerate(pages):
+        y = height - 66 - 14 * index
+        if index == 0:
+            d.add(Rect(8, y - 4, sidebar_width - 16, 13, rx=3, ry=3, fillColor=WHITE, strokeColor=None))
+        _label(d, 14, y, title, 7.3, NAVY, index == 0)
+    _label(d, 12, 46, sidebar_title, 7.5, NAVY, True)
+    for index, row in enumerate(sidebar_rows):
+        _label(d, 12, 33 - 11 * index, row, 6.8, MUTED)
+
+    row_colors = [PURPLE, BLUE, CYAN, GREEN]
+    left = sidebar_width + 14
+    for index, ((title, subtitle), row_color) in enumerate(zip(pages, row_colors)):
+        y = height - 56 - 34 * index
+        d.add(Rect(left, y - 2, 20, 18, rx=4, ry=4, fillColor=row_color, strokeColor=row_color))
+        _label(d, left + 7, y + 4, str(index + 1), 8, WHITE, True)
+        _label(d, left + 30, y + 9, title, 8, NAVY, True)
+        _label(d, left + 30, y - 1, subtitle, 7.2, MUTED)
+        if index < len(pages) - 1:
+            d.add(Line(left + 10, y - 16, left + 10, y - 2, strokeColor=GRID, strokeWidth=1.5))
     return d
 
 
