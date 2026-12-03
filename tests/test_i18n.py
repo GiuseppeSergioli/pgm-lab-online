@@ -157,8 +157,8 @@ class InternationalizationTests(unittest.TestCase):
         self.assertIn("training data only", translated)
         self.assertNotIn("Questa sezione", translated)
         self.assertEqual(
-            translate_text("3. Confronto con altri classificatori", "en"),
-            "3. Comparison with other classifiers",
+            translate_text("1. Confronto con altri classificatori", "en"),
+            "1. Comparison with other classifiers",
         )
         self.assertEqual(
             translate_text(
@@ -287,13 +287,13 @@ class InternationalizationTests(unittest.TestCase):
 
     def test_new_workflow_and_quantum_lab_labels_are_translated(self) -> None:
         expected = {
-            "Sezione 3 · opzionale": "Section 3 · optional",
+            "Sezione 1 · opzionale": "Section 1 · optional",
             "Avvia la valutazione PGM multi-seed": (
                 "Run the multi-seed PGM evaluation"
             ),
             "Mappa delle attività": "Activity map",
-            "Sezione 5 · laboratorio quantistico": (
-                "Section 5 · quantum laboratory"
+            "Sezione 3 · laboratorio quantistico": (
+                "Section 3 · quantum laboratory"
             ),
             "Validazione matematica": "Mathematical validation",
             "Configura simulatore o QPU": "Configure a simulator or QPU",

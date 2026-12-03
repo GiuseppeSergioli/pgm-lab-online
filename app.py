@@ -396,6 +396,40 @@ def render_section_banner(
     )
 
 
+def render_sidebar_status(
+    container,
+    *,
+    backend: str,
+    backend_feasible: bool,
+    circuit_resources,
+    run_state: str,
+) -> None:
+    """Summarize, at the bottom of the sidebar, what the current parameters allow."""
+
+    with container:
+        st.caption("Stato della configurazione")
+        with st.container(horizontal=True, gap="small", key="sidebar_status_badges"):
+            if backend_feasible:
+                st.badge(f"Backend: {backend}", color="green")
+            else:
+                st.badge("Backend oltre il budget", color="red")
+            if circuit_resources.exact_materialization_allowed:
+                st.badge(
+                    f"Circuito: {circuit_resources.total_qubits} qubit", color="violet"
+                )
+            else:
+                st.badge(
+                    f"Circuito: {circuit_resources.total_qubits} qubit, solo schema",
+                    color="orange",
+                )
+            if run_state == "current":
+                st.badge("Run PGM aggiornato", color="green")
+            elif run_state == "stale":
+                st.badge("Run PGM da rieseguire", color="orange")
+            else:
+                st.badge("Run PGM non ancora eseguito", color="gray")
+
+
 def render_quantum_tool_strip() -> None:
     """Keep the complete quantum workflow visible in both languages."""
 
@@ -1964,7 +1998,7 @@ def render_language_selector() -> None:
         key="language_switcher",
         horizontal=True,
         wrap=False,
-        horizontal_alignment="right",
+        horizontal_alignment="left",
         gap="small",
     ):
         if BRAND_BADGE_PATH.is_file():
@@ -1992,7 +2026,8 @@ def render_language_selector() -> None:
         _st.rerun()
 
 
-render_language_selector()
+with _st.sidebar:
+    render_language_selector()
 st.title("PGM Lab")
 st.caption(
     f"Versione {APP_VERSION} · PGM equivalenti, benchmark statistici e "
@@ -2029,262 +2064,261 @@ with st.expander("Che cosa significa 'equivalenti'?", expanded=False):
         """
     )
 
-render_section_banner(
-    "Sezione 1",
-    "1. Scegli il dataset",
-    "Seleziona dati e copie oppure carica un file personale; ogni scelta resta modificabile.",
-)
-private_dataset = _st.session_state.get(PRIVATE_DATASET_SESSION_KEY)
-with st.expander(
-    "Carica un dataset personale",
-    expanded=private_dataset is None,
-):
-    st.write(
-        "Trascina qui un file tabellare. L'app riconosce CSV, TSV/TXT ed Excel "
-        "XLSX, propone automaticamente il target e usa soltanto le feature "
-        "numeriche selezionate. Il file resta nella memoria della tua sessione: "
-        "non viene salvato nel repository né condiviso con altri utenti."
-    )
-    uploaded_file = st.file_uploader(
-        "Trascina il file oppure clicca per sceglierlo",
-        type=["csv", "tsv", "txt", "xlsx"],
-        accept_multiple_files=False,
-        key=(
-            "private_dataset_uploader_"
-            f"{int(_st.session_state.get(PRIVATE_UPLOAD_WIDGET_NONCE_KEY, 0))}"
-        ),
-        help=(
-            "Massimo 25 MB, 50.000 righe e 500 colonne. La prima riga deve "
-            "contenere i nomi delle colonne; per Excel viene letta la prima scheda."
-        ),
-    )
-    if uploaded_file is not None:
-        try:
-            uploaded_content = uploaded_file.getvalue()
-            uploaded_frame, upload_parsing = parse_uploaded_table_for_session(
-                uploaded_content,
-                uploaded_file.name,
-            )
-            upload_digest = str(upload_parsing["digest"])
-            upload_columns = [str(column) for column in uploaded_frame.columns]
-            suggested_target = suggest_target_column(uploaded_frame)
-            uploaded_target = st.selectbox(
-                "Colonna target da predire",
-                options=upload_columns,
-                index=upload_columns.index(suggested_target),
-                key=f"uploaded_target_{upload_digest[:12]}",
-                help=(
-                    "Il target contiene le etichette delle classi. Puoi correggere "
-                    "la scelta proposta prima di aggiungere il dataset."
-                ),
-            )
-            feature_report = inspect_feature_columns(
-                uploaded_frame,
-                uploaded_target,
-            )
-            numeric_features = list(feature_report["numeric"])
-            recommended_features = list(feature_report["recommended"])
-            if not recommended_features:
-                recommended_features = numeric_features
-            selected_uploaded_features = st.multiselect(
-                "Feature numeriche da utilizzare",
-                options=numeric_features,
-                default=recommended_features,
-                key=(
-                    f"uploaded_features_{upload_digest[:12]}_"
-                    f"{uploaded_target}"
-                ),
-                help=(
-                    "Le colonne testuali, vuote o costanti non sono utilizzabili. "
-                    "Gli identificativi univoci sono disponibili ma deselezionati "
-                    "per impostazione predefinita."
-                ),
-            )
-            uploaded_display_name = st.text_input(
-                "Nome da mostrare nell'app",
-                value=display_name_from_file(uploaded_file.name),
-                max_chars=80,
-                key=f"uploaded_name_{upload_digest[:12]}",
-            )
+catalog_slot = st.expander("Catalogo dei dataset disponibili", expanded=False)
 
-            if feature_report["non_numeric"]:
-                st.info(
-                    "Colonne non numeriche escluse: "
-                    + ", ".join(feature_report["non_numeric"][:12])
-                    + ("…" if len(feature_report["non_numeric"]) > 12 else "")
-                    + "."
-                )
-            if feature_report["probable_identifiers"]:
-                st.warning(
-                    "Possibili identificativi deselezionati automaticamente: "
-                    + ", ".join(feature_report["probable_identifiers"])
-                    + ". In genere non contengono informazione generalizzabile."
-                )
-            if feature_report["empty_or_constant"]:
-                st.info(
-                    "Colonne vuote o costanti ignorate: "
-                    + ", ".join(feature_report["empty_or_constant"][:12])
-                    + "."
-                )
-
-            uploaded_X, uploaded_y, upload_validation = prepare_uploaded_dataset(
-                uploaded_frame,
-                target_column=uploaded_target,
-                feature_columns=selected_uploaded_features,
-            )
-            if upload_validation["dropped_constant_features"]:
-                st.warning(
-                    "Feature diventate vuote o costanti dopo la rimozione delle "
-                    "righe senza target: "
-                    + ", ".join(upload_validation["dropped_constant_features"])
-                    + "."
-                )
-            upload_metrics = st.columns(4)
-            upload_metrics[0].metric(
-                "Campioni validi", f"{upload_validation['samples']:,}"
-            )
-            upload_metrics[1].metric(
-                "Feature utilizzabili", f"{upload_validation['features']:,}"
-            )
-            upload_metrics[2].metric(
-                "Classi", f"{upload_validation['classes']:,}"
-            )
-            upload_metrics[3].metric(
-                "Valori feature mancanti",
-                f"{upload_validation['missing_feature_values']:,}",
-            )
-            st.caption(
-                "I valori mancanti delle feature saranno imputati usando soltanto "
-                "il training set di ciascun seed. Le righe senza target vengono "
-                "rimosse prima dello split."
-            )
-            with st.expander("Anteprima e distribuzione delle classi", expanded=False):
-                st.dataframe(uploaded_frame.head(8), hide_index=True, width="stretch")
-                st.write({"Campioni per classe": upload_validation["class_counts"]})
-
-            if st.button(
-                "Aggiungi al catalogo e seleziona",
-                key=f"confirm_upload_{upload_digest[:12]}",
-                type="primary",
-            ):
-                clean_display_name = sanitize_display_name(uploaded_display_name)
-                custom_key = uploaded_dataset_key(
-                    upload_digest,
-                    uploaded_target,
-                    selected_uploaded_features,
-                )
-                custom_source = (
-                    f"Upload privato in memoria: {upload_parsing['file_name']} · "
-                    f"SHA-256 {upload_digest[:12]} · target {uploaded_target}"
-                )
-                custom_spec = DatasetSpec(
-                    key=custom_key,
-                    display_name=clean_display_name,
-                    openml_id=None,
-                    samples=int(upload_validation["samples"]),
-                    features=int(upload_validation["features"]),
-                    classes=int(upload_validation["classes"]),
-                    domain="Upload privato",
-                    source_url="",
-                    local_source=custom_source,
-                )
-                clear_dataset_dependent_session_results()
-                _st.session_state[PRIVATE_DATASET_SESSION_KEY] = {
-                    "key": custom_key,
-                    "spec": custom_spec,
-                    "X": uploaded_X,
-                    "y": uploaded_y,
-                    "source": custom_source,
-                    "file_name": upload_parsing["file_name"],
-                    "digest": upload_digest,
-                    "target": uploaded_target,
-                    "metadata": upload_validation,
-                }
-                _st.session_state["dataset_choice"] = custom_key
-                _st.rerun()
-        except UploadedDatasetError as error:
-            st.error(str(error))
-        except Exception as error:
-            st.error(
-                "Il file non può essere aggiunto in modo sicuro. Dettaglio: "
-                + safe_error_message(error)
-            )
-
+with st.sidebar:
+    st.markdown("### Dati e parametri PGM")
+    dataset_slot = st.container()
     private_dataset = _st.session_state.get(PRIVATE_DATASET_SESSION_KEY)
-    if private_dataset is not None:
-        private_spec = private_dataset["spec"]
-        st.success(
-            f"Dataset personale disponibile: {private_spec.display_name} · "
-            f"{private_spec.samples:,} campioni · {private_spec.features:,} feature · "
-            f"{private_spec.classes:,} classi."
+    with st.expander(
+        "Carica un dataset personale",
+        expanded=False,
+    ):
+        st.write(
+            "Trascina qui un file tabellare. L'app riconosce CSV, TSV/TXT ed Excel "
+            "XLSX, propone automaticamente il target e usa soltanto le feature "
+            "numeriche selezionate. Il file resta nella memoria della tua sessione: "
+            "non viene salvato nel repository né condiviso con altri utenti."
         )
-        if st.button(
-            "Rimuovi il dataset personale dalla sessione",
-            key="remove_private_dataset",
-        ):
-            removed_key = private_dataset["key"]
-            del _st.session_state[PRIVATE_DATASET_SESSION_KEY]
-            _st.session_state.pop(PRIVATE_UPLOAD_PARSE_CACHE_KEY, None)
-            clear_dataset_dependent_session_results()
-            _st.session_state[PRIVATE_UPLOAD_WIDGET_NONCE_KEY] = (
-                int(_st.session_state.get(PRIVATE_UPLOAD_WIDGET_NONCE_KEY, 0)) + 1
-            )
-            if _st.session_state.get("dataset_choice") == removed_key:
-                _st.session_state["dataset_choice"] = "iris"
-            _st.rerun()
-
-catalog_to_display = catalog_frame()
-if private_dataset is not None:
-    private_spec = private_dataset["spec"]
-    catalog_to_display = pd.concat(
-        [
-            catalog_to_display,
-            pd.DataFrame(
-                [
-                    {
-                        "Dataset": f"📤 {private_spec.display_name}",
-                        "Campioni": private_spec.samples,
-                        "Feature/campione": private_spec.features,
-                        "Classi": private_spec.classes,
-                        "Ambito": "Sessione privata",
-                        "Repository": "",
-                    }
-                ]
+        uploaded_file = st.file_uploader(
+            "Trascina il file oppure clicca per sceglierlo",
+            type=["csv", "tsv", "txt", "xlsx"],
+            accept_multiple_files=False,
+            key=(
+                "private_dataset_uploader_"
+                f"{int(_st.session_state.get(PRIVATE_UPLOAD_WIDGET_NONCE_KEY, 0))}"
             ),
-        ],
-        ignore_index=True,
-    )
-st.dataframe(
-    catalog_to_display,
-    hide_index=True,
-    width="stretch",
-    column_config={
-        "Repository": st.column_config.LinkColumn(
-            "Repository pubblico", display_text="Apri fonte"
+            help=(
+                "Massimo 25 MB, 50.000 righe e 500 colonne. La prima riga deve "
+                "contenere i nomi delle colonne; per Excel viene letta la prima scheda."
+            ),
         )
-    },
-)
+        if uploaded_file is not None:
+            try:
+                uploaded_content = uploaded_file.getvalue()
+                uploaded_frame, upload_parsing = parse_uploaded_table_for_session(
+                    uploaded_content,
+                    uploaded_file.name,
+                )
+                upload_digest = str(upload_parsing["digest"])
+                upload_columns = [str(column) for column in uploaded_frame.columns]
+                suggested_target = suggest_target_column(uploaded_frame)
+                uploaded_target = st.selectbox(
+                    "Colonna target da predire",
+                    options=upload_columns,
+                    index=upload_columns.index(suggested_target),
+                    key=f"uploaded_target_{upload_digest[:12]}",
+                    help=(
+                        "Il target contiene le etichette delle classi. Puoi correggere "
+                        "la scelta proposta prima di aggiungere il dataset."
+                    ),
+                )
+                feature_report = inspect_feature_columns(
+                    uploaded_frame,
+                    uploaded_target,
+                )
+                numeric_features = list(feature_report["numeric"])
+                recommended_features = list(feature_report["recommended"])
+                if not recommended_features:
+                    recommended_features = numeric_features
+                selected_uploaded_features = st.multiselect(
+                    "Feature numeriche da utilizzare",
+                    options=numeric_features,
+                    default=recommended_features,
+                    key=(
+                        f"uploaded_features_{upload_digest[:12]}_"
+                        f"{uploaded_target}"
+                    ),
+                    help=(
+                        "Le colonne testuali, vuote o costanti non sono utilizzabili. "
+                        "Gli identificativi univoci sono disponibili ma deselezionati "
+                        "per impostazione predefinita."
+                    ),
+                )
+                uploaded_display_name = st.text_input(
+                    "Nome da mostrare nell'app",
+                    value=display_name_from_file(uploaded_file.name),
+                    max_chars=80,
+                    key=f"uploaded_name_{upload_digest[:12]}",
+                )
 
-available_specs = {dataset.key: dataset for dataset in DATASETS}
-if private_dataset is not None:
-    available_specs[private_dataset["key"]] = private_dataset["spec"]
+                if feature_report["non_numeric"]:
+                    st.info(
+                        "Colonne non numeriche escluse: "
+                        + ", ".join(feature_report["non_numeric"][:12])
+                        + ("…" if len(feature_report["non_numeric"]) > 12 else "")
+                        + "."
+                    )
+                if feature_report["probable_identifiers"]:
+                    st.warning(
+                        "Possibili identificativi deselezionati automaticamente: "
+                        + ", ".join(feature_report["probable_identifiers"])
+                        + ". In genere non contengono informazione generalizzabile."
+                    )
+                if feature_report["empty_or_constant"]:
+                    st.info(
+                        "Colonne vuote o costanti ignorate: "
+                        + ", ".join(feature_report["empty_or_constant"][:12])
+                        + "."
+                    )
 
-left, middle, right = st.columns([1.5, 1, 1])
-with left:
-    selected_key = st.selectbox(
-        "Dataset",
-        options=list(available_specs),
-        index=2,
-        key="dataset_choice",
-        format_func=lambda key: (
-            ("📤 " if private_dataset is not None and key == private_dataset["key"] else "")
-            + f"{available_specs[key].display_name} - "
-            f"{available_specs[key].samples} campioni, "
-            f"{available_specs[key].features} feature, "
-            f"{available_specs[key].classes} classi"
-        ),
-    )
-with middle:
+                uploaded_X, uploaded_y, upload_validation = prepare_uploaded_dataset(
+                    uploaded_frame,
+                    target_column=uploaded_target,
+                    feature_columns=selected_uploaded_features,
+                )
+                if upload_validation["dropped_constant_features"]:
+                    st.warning(
+                        "Feature diventate vuote o costanti dopo la rimozione delle "
+                        "righe senza target: "
+                        + ", ".join(upload_validation["dropped_constant_features"])
+                        + "."
+                    )
+                upload_metrics = st.columns(2) + st.columns(2)
+                upload_metrics[0].metric(
+                    "Campioni validi", f"{upload_validation['samples']:,}"
+                )
+                upload_metrics[1].metric(
+                    "Feature utilizzabili", f"{upload_validation['features']:,}"
+                )
+                upload_metrics[2].metric(
+                    "Classi", f"{upload_validation['classes']:,}"
+                )
+                upload_metrics[3].metric(
+                    "Valori feature mancanti",
+                    f"{upload_validation['missing_feature_values']:,}",
+                )
+                st.caption(
+                    "I valori mancanti delle feature saranno imputati usando soltanto "
+                    "il training set di ciascun seed. Le righe senza target vengono "
+                    "rimosse prima dello split."
+                )
+                with st.expander("Anteprima e distribuzione delle classi", expanded=False):
+                    st.dataframe(uploaded_frame.head(8), hide_index=True, width="stretch")
+                    st.write({"Campioni per classe": upload_validation["class_counts"]})
+
+                if st.button(
+                    "Aggiungi al catalogo e seleziona",
+                    key=f"confirm_upload_{upload_digest[:12]}",
+                    type="primary",
+                ):
+                    clean_display_name = sanitize_display_name(uploaded_display_name)
+                    custom_key = uploaded_dataset_key(
+                        upload_digest,
+                        uploaded_target,
+                        selected_uploaded_features,
+                    )
+                    custom_source = (
+                        f"Upload privato in memoria: {upload_parsing['file_name']} · "
+                        f"SHA-256 {upload_digest[:12]} · target {uploaded_target}"
+                    )
+                    custom_spec = DatasetSpec(
+                        key=custom_key,
+                        display_name=clean_display_name,
+                        openml_id=None,
+                        samples=int(upload_validation["samples"]),
+                        features=int(upload_validation["features"]),
+                        classes=int(upload_validation["classes"]),
+                        domain="Upload privato",
+                        source_url="",
+                        local_source=custom_source,
+                    )
+                    clear_dataset_dependent_session_results()
+                    _st.session_state[PRIVATE_DATASET_SESSION_KEY] = {
+                        "key": custom_key,
+                        "spec": custom_spec,
+                        "X": uploaded_X,
+                        "y": uploaded_y,
+                        "source": custom_source,
+                        "file_name": upload_parsing["file_name"],
+                        "digest": upload_digest,
+                        "target": uploaded_target,
+                        "metadata": upload_validation,
+                    }
+                    _st.session_state["dataset_choice"] = custom_key
+                    _st.rerun()
+            except UploadedDatasetError as error:
+                st.error(str(error))
+            except Exception as error:
+                st.error(
+                    "Il file non può essere aggiunto in modo sicuro. Dettaglio: "
+                    + safe_error_message(error)
+                )
+
+        private_dataset = _st.session_state.get(PRIVATE_DATASET_SESSION_KEY)
+        if private_dataset is not None:
+            private_spec = private_dataset["spec"]
+            st.success(
+                f"Dataset personale disponibile: {private_spec.display_name} · "
+                f"{private_spec.samples:,} campioni · {private_spec.features:,} feature · "
+                f"{private_spec.classes:,} classi."
+            )
+            if st.button(
+                "Rimuovi il dataset personale dalla sessione",
+                key="remove_private_dataset",
+            ):
+                removed_key = private_dataset["key"]
+                del _st.session_state[PRIVATE_DATASET_SESSION_KEY]
+                _st.session_state.pop(PRIVATE_UPLOAD_PARSE_CACHE_KEY, None)
+                clear_dataset_dependent_session_results()
+                _st.session_state[PRIVATE_UPLOAD_WIDGET_NONCE_KEY] = (
+                    int(_st.session_state.get(PRIVATE_UPLOAD_WIDGET_NONCE_KEY, 0)) + 1
+                )
+                if _st.session_state.get("dataset_choice") == removed_key:
+                    _st.session_state["dataset_choice"] = "iris"
+                _st.rerun()
+
+    with catalog_slot:
+        catalog_to_display = catalog_frame()
+        if private_dataset is not None:
+            private_spec = private_dataset["spec"]
+            catalog_to_display = pd.concat(
+                [
+                    catalog_to_display,
+                    pd.DataFrame(
+                        [
+                            {
+                                "Dataset": f"📤 {private_spec.display_name}",
+                                "Campioni": private_spec.samples,
+                                "Feature/campione": private_spec.features,
+                                "Classi": private_spec.classes,
+                                "Ambito": "Sessione privata",
+                                "Repository": "",
+                            }
+                        ]
+                    ),
+                ],
+                ignore_index=True,
+            )
+        st.dataframe(
+            catalog_to_display,
+            hide_index=True,
+            width="stretch",
+            column_config={
+                "Repository": st.column_config.LinkColumn(
+                    "Repository pubblico", display_text="Apri fonte"
+                )
+            },
+        )
+
+    available_specs = {dataset.key: dataset for dataset in DATASETS}
+    if private_dataset is not None:
+        available_specs[private_dataset["key"]] = private_dataset["spec"]
+
+    with dataset_slot:
+        selected_key = st.selectbox(
+            "Dataset",
+            options=list(available_specs),
+            index=2,
+            key="dataset_choice",
+            format_func=lambda key: (
+                ("📤 " if private_dataset is not None and key == private_dataset["key"] else "")
+                + f"{available_specs[key].display_name} - "
+                f"{available_specs[key].samples} campioni, "
+                f"{available_specs[key].features} feature, "
+                f"{available_specs[key].classes} classi"
+            ),
+        )
     copies = st.slider(
         "Numero di copie c",
         min_value=1,
@@ -2293,7 +2327,6 @@ with middle:
         step=1,
         key="copies_choice",
     )
-with right:
     memory_budget_gib = st.select_slider(
         "Budget RAM per il calcolo",
         options=[0.5, 1.0, 2.0, 4.0, 8.0, 16.0],
@@ -2306,53 +2339,51 @@ with right:
         ),
     )
 
-spec = available_specs[selected_key]
-selected_dataset_override = (
-    (
-        private_dataset["X"],
-        private_dataset["y"],
-        private_dataset["source"],
+    spec = available_specs[selected_key]
+    selected_dataset_override = (
+        (
+            private_dataset["X"],
+            private_dataset["y"],
+            private_dataset["source"],
+        )
+        if private_dataset is not None and selected_key == private_dataset["key"]
+        else None
     )
-    if private_dataset is not None and selected_key == private_dataset["key"]
-    else None
-)
-manual_feature_reduction = st.toggle(
-    "Richiedi manualmente una riduzione PCA",
-    value=False,
-    key="manual_feature_reduction",
-    help=(
-        "Disattivata per impostazione predefinita: il PGM usa tutte le feature. "
-        "Se la attivi, scegli tu quante componenti mantenere; la PCA viene appresa "
-        "esclusivamente sul training set di ciascun seed."
-    ),
-)
-if manual_feature_reduction:
-    manual_feature_count = st.slider(
-        "Numero di feature dopo la PCA manuale",
-        min_value=1,
-        max_value=max(1, spec.features - 1),
-        value=max(1, min(16, spec.features - 1)),
-        step=1,
-        key=f"manual_feature_count_{selected_key}",
+    manual_feature_reduction = st.toggle(
+        "Richiedi manualmente una riduzione PCA",
+        value=False,
+        key="manual_feature_reduction",
+        help=(
+            "Disattivata per impostazione predefinita: il PGM usa tutte le feature. "
+            "Se la attivi, scegli tu quante componenti mantenere; la PCA viene appresa "
+            "esclusivamente sul training set di ciascun seed."
+        ),
     )
-    feature_mode = "Riduzione manuale PCA"
-else:
-    manual_feature_count = spec.features
-    feature_mode = "Tutte le feature originali"
+    if manual_feature_reduction:
+        manual_feature_count = st.slider(
+            "Numero di feature dopo la PCA manuale",
+            min_value=1,
+            max_value=max(1, spec.features - 1),
+            value=max(1, min(16, spec.features - 1)),
+            step=1,
+            key=f"manual_feature_count_{selected_key}",
+        )
+        feature_mode = "Riduzione manuale PCA"
+    else:
+        manual_feature_count = spec.features
+        feature_mode = "Tutte le feature originali"
 
-with st.expander("Impostazioni avanzate", expanded=False):
-    test_fraction_options = valid_stratified_test_fractions(
-        spec.samples,
-        spec.classes,
-        (0.15, 0.20, 0.25, 0.30, 0.35, 0.40),
-    )
-    if not test_fraction_options:
-        test_fraction_options = (0.40,)
-    default_test_fraction = (
-        0.20 if 0.20 in test_fraction_options else test_fraction_options[0]
-    )
-    advanced_1, advanced_2, advanced_3, advanced_4 = st.columns(4)
-    with advanced_1:
+    with st.expander("Impostazioni avanzate", expanded=False):
+        test_fraction_options = valid_stratified_test_fractions(
+            spec.samples,
+            spec.classes,
+            (0.15, 0.20, 0.25, 0.30, 0.35, 0.40),
+        )
+        if not test_fraction_options:
+            test_fraction_options = (0.40,)
+        default_test_fraction = (
+            0.20 if 0.20 in test_fraction_options else test_fraction_options[0]
+        )
         test_fraction = st.select_slider(
             "Quota test set",
             options=test_fraction_options,
@@ -2365,7 +2396,6 @@ with st.expander("Impostazioni avanzate", expanded=False):
                 "nel test set."
             ),
         )
-    with advanced_2:
         random_seed = st.number_input(
             "Seed iniziale",
             min_value=0,
@@ -2374,7 +2404,6 @@ with st.expander("Impostazioni avanzate", expanded=False):
             step=1,
             key="split_seed_choice",
         )
-    with advanced_3:
         prior_label = st.selectbox(
             "Prior di classe",
             list(PRIOR_LABELS),
@@ -2386,7 +2415,6 @@ with st.expander("Impostazioni avanzate", expanded=False):
                 "favoriscono la classe maggioritaria."
             ),
         )
-    with advanced_4:
         seed_count = st.select_slider(
             "Numero di seed di valutazione",
             options=[3, 5, 10, 15, 20],
@@ -2397,18 +2425,29 @@ with st.expander("Impostazioni avanzate", expanded=False):
                 "media e deviazione standard; nessun seed viene scartato."
             ),
         )
-    tolerance_exponent = st.select_slider(
-        "Soglia spettrale (tol)",
-        options=[4, 5, 6, 7, 8, 9, 10, 11, 12],
-        value=10,
-        key="spectral_tolerance_choice",
-        format_func=lambda exponent: f"10^-{exponent}",
-        help=(
-            "Soglia assoluta sullo spettro di σ (traccia 1): gli autovalori <= tol "
-            "sono esclusi in tutti e tre i metodi e nel circuito quantistico "
-            "(parametro tol di qunica)."
-        ),
+        tolerance_exponent = st.select_slider(
+            "Soglia spettrale (tol)",
+            options=[4, 5, 6, 7, 8, 9, 10, 11, 12],
+            value=10,
+            key="spectral_tolerance_choice",
+            format_func=lambda exponent: f"10^-{exponent}",
+            help=(
+                "Soglia assoluta sullo spettro di σ (traccia 1): gli autovalori <= tol "
+                "sono esclusi in tutti e tre i metodi e nel circuito quantistico "
+                "(parametro tol di qunica)."
+            ),
+        )
+
+    prior_summary = (
+        "prior uniformi" if PRIOR_LABELS[prior_label] == "uniform" else "prior empirici"
     )
+    st.caption(
+        f"Test set {test_fraction:.0%} · seed iniziale {int(random_seed)} · "
+        f"{int(seed_count)} seed di valutazione · {prior_summary} · "
+        f"tol 10^-{int(tolerance_exponent)}"
+    )
+    sidebar_status = st.container(key="sidebar_status")
+
 
 selected_feature_count = requested_feature_count(
     raw_feature_count=spec.features,
@@ -2451,215 +2490,211 @@ adaptive_feasible = (
     and adaptive_dimension <= 2_000
 )
 
-render_section_banner(
-    "Sezione 2",
-    "2. Controlla le dimensioni prima del calcolo",
-    "Verifica subito fattibilità classica, dimensione del circuito e limiti di sicurezza.",
-)
-metric_1, metric_2, metric_3, metric_4, metric_5 = st.columns(5)
-metric_1.metric("N training stimato", f"{n_train_estimate:,}")
-metric_2.metric("Feature originali", f"{spec.features:,}")
-metric_3.metric(
-    "Dimensioni candidate (ampiezza / stereografico)",
-    f"{tensor_base_feature_count:,} / {stereographic_encoded_dimension:,}",
-)
-metric_4.metric("d^c (c-PGM)", f"{tensor_dimension:,}")
-metric_5.metric("d_sym (r-PGM)", f"{symmetric_dimension:,}")
+with st.container(border=True, key="feasibility_overview"):
+    st.markdown("### Dimensioni e fattibilità")
+    metric_1, metric_2, metric_3, metric_4, metric_5 = st.columns(5)
+    metric_1.metric("N training stimato", f"{n_train_estimate:,}")
+    metric_2.metric("Feature originali", f"{spec.features:,}")
+    metric_3.metric(
+        "Dimensioni candidate (ampiezza / stereografico)",
+        f"{tensor_base_feature_count:,} / {stereographic_encoded_dimension:,}",
+    )
+    metric_4.metric("d^c (c-PGM)", f"{tensor_dimension:,}")
+    metric_5.metric("d_sym (r-PGM)", f"{symmetric_dimension:,}")
 
-if manual_feature_reduction:
-    st.info(
-        "Riduzione richiesta dall'utente: la PCA conserva "
-        f"{selected_feature_count} delle {spec.features} feature. Viene adattata "
-        "separatamente sul solo training set di ciascun seed; il test set non "
-        "partecipa mai alla selezione."
-    )
-else:
-    st.success(
-        "Nessuna feature selection automatica: il PGM usa tutte le "
-        f"{spec.features} feature originali. L'encoding stereografico aggiunge "
-        "soltanto la propria coordinata geometrica."
-    )
+    if manual_feature_reduction:
+        st.info(
+            "Riduzione richiesta dall'utente: la PCA conserva "
+            f"{selected_feature_count} delle {spec.features} feature. Viene adattata "
+            "separatamente sul solo training set di ciascun seed; il test set non "
+            "partecipa mai alla selezione."
+        )
+    else:
+        st.success(
+            "Nessuna feature selection automatica: il PGM usa tutte le "
+            f"{spec.features} feature originali. L'encoding stereografico aggiunge "
+            "soltanto la propria coordinata geometrica."
+        )
 
-preview_circuit_resources = resources_for_dataset(
-    preview_encoded_dimension,
-    copies,
-    spec.classes,
-    exact_qubit_limit=EXACT_CIRCUIT_QUBIT_LIMIT,
-)
-suggested_circuit_features = largest_manual_feature_count_for_circuit(
-    copies=copies,
-    class_count=spec.classes,
-    qubit_limit=EXACT_CIRCUIT_QUBIT_LIMIT,
-    maximum_base_features=spec.features,
-)
-if preview_circuit_resources.exact_materialization_allowed:
-    st.info(
-        "Circuito quantistico previsto: "
-        f"{preview_circuit_resources.system_qubits} qubit di sistema + "
-        f"{preview_circuit_resources.outcome_qubits} qubit di esito = "
-        f"{preview_circuit_resources.total_qubits} qubit. La dilatazione unitaria "
-        "esatta verrà costruita dopo il training."
+    preview_circuit_resources = resources_for_dataset(
+        preview_encoded_dimension,
+        copies,
+        spec.classes,
+        exact_qubit_limit=EXACT_CIRCUIT_QUBIT_LIMIT,
     )
-    if preview_circuit_resources.total_qubits > ISOLATED_SYNTHESIS_QUBIT_LIMIT:
+    suggested_circuit_features = largest_manual_feature_count_for_circuit(
+        copies=copies,
+        class_count=spec.classes,
+        qubit_limit=EXACT_CIRCUIT_QUBIT_LIMIT,
+        maximum_base_features=spec.features,
+    )
+    if preview_circuit_resources.exact_materialization_allowed:
+        st.info(
+            "Circuito quantistico previsto: "
+            f"{preview_circuit_resources.system_qubits} qubit di sistema + "
+            f"{preview_circuit_resources.outcome_qubits} qubit di esito = "
+            f"{preview_circuit_resources.total_qubits} qubit. La dilatazione unitaria "
+            "esatta verrà costruita dopo il training."
+        )
+        if preview_circuit_resources.total_qubits > ISOLATED_SYNTHESIS_QUBIT_LIMIT:
+            st.warning(
+                "Il circuito logico esatto, la classificazione test e la validazione "
+                "matematica saranno disponibili. La decomposizione completa, "
+                "l'ottimizzazione e l'esecuzione gate-by-gate resteranno disabilitate: "
+                f"questa configurazione usa {preview_circuit_resources.total_qubits} "
+                f"qubit, oltre il limite protetto di {ISOLATED_SYNTHESIS_QUBIT_LIMIT}."
+            )
+    else:
+        reduction_hint = (
+            " Per rientrare nel limite con questi valori di copie e classi, puoi "
+            "richiedere manualmente una PCA con al massimo "
+            f"{suggested_circuit_features} componenti."
+            if suggested_circuit_features > 0
+            else (
+                " Con questo numero di copie e classi non basta una PCA a una sola "
+                "componente: occorre ridurre le copie oppure scegliere un dataset con "
+                "meno classi."
+            )
+        )
         st.warning(
-            "Il circuito logico esatto, la classificazione test e la validazione "
-            "matematica saranno disponibili. La decomposizione completa, "
-            "l'ottimizzazione e l'esecuzione gate-by-gate resteranno disabilitate: "
-            f"questa configurazione usa {preview_circuit_resources.total_qubits} "
-            f"qubit, oltre il limite protetto di {ISOLATED_SYNTHESIS_QUBIT_LIMIT}."
+            "Circuito quantistico previsto: "
+            f"{preview_circuit_resources.total_qubits} qubit e matrice densa "
+            f"{preview_circuit_resources.unitary_dimension:,} x "
+            f"{preview_circuit_resources.unitary_dimension:,} "
+            f"({human_bytes(preview_circuit_resources.unitary_bytes)}). La matrice esatta "
+            f"supera il limite prudenziale di {EXACT_CIRCUIT_QUBIT_LIMIT} qubit. "
+            "La classificazione resta disponibile senza ridurre le feature. Se desideri "
+            "anche il circuito esatto, la riduzione resta sempre una scelta esplicita "
+            "dell'utente."
+            + reduction_hint
         )
-else:
-    reduction_hint = (
-        " Per rientrare nel limite con questi valori di copie e classi, puoi "
-        "richiedere manualmente una PCA con al massimo "
-        f"{suggested_circuit_features} componenti."
-        if suggested_circuit_features > 0
-        else (
-            " Con questo numero di copie e classi non basta una PCA a una sola "
-            "componente: occorre ridurre le copie oppure scegliere un dataset con "
-            "meno classi."
+    if adaptive_feasible:
+        st.success(
+            f"Backend esatto previsto: {adaptive_backend}, dimensione numerica "
+            f"{adaptive_dimension:,}. Nessuna feature viene eliminata automaticamente. "
+            f"Picco prudenziale stimato: {human_bytes(adaptive_peak_bytes)}."
         )
-    )
-    st.warning(
-        "Circuito quantistico previsto: "
-        f"{preview_circuit_resources.total_qubits} qubit e matrice densa "
-        f"{preview_circuit_resources.unitary_dimension:,} x "
-        f"{preview_circuit_resources.unitary_dimension:,} "
-        f"({human_bytes(preview_circuit_resources.unitary_bytes)}). La matrice esatta "
-        f"supera il limite prudenziale di {EXACT_CIRCUIT_QUBIT_LIMIT} qubit. "
-        "La classificazione resta disponibile senza ridurre le feature. Se desideri "
-        "anche il circuito esatto, la riduzione resta sempre una scelta esplicita "
-        "dell'utente."
-        + reduction_hint
-    )
-
-with st.container(border=True, key="activity_overview"):
-    st.markdown("### Mappa delle attività")
-    st.caption(
-        "Le funzioni sono indipendenti e partono soltanto dal relativo comando. "
-        "Questa mappa anticipa ciò che diventerà disponibile dopo la valutazione."
-    )
-    activity_columns = st.columns(4)
-    with activity_columns[0]:
-        st.markdown("**① Valutazione PGM**")
-        st.write("Multi-seed, media e deviazione standard.")
-        st.caption("Pronta" if adaptive_feasible else "Bloccata dal budget")
-    with activity_columns[1]:
-        st.markdown("**② Confronto opzionale**")
-        st.write("Classificatore scelto o full comparison.")
-        st.caption("Avvio indipendente")
-    with activity_columns[2]:
-        st.markdown("**③ Risultati e test**")
-        st.write("Metriche, confusion matrix e singoli campioni.")
-        st.caption("Dopo la valutazione PGM")
-    with activity_columns[3]:
-        st.markdown("**④ Laboratorio quantistico**")
-        st.write("Circuito, verifica, optimizer, simulatori/QPU ed export.")
-        if not preview_circuit_resources.exact_materialization_allowed:
-            st.caption("Schema simbolico; circuito esatto oltre il limite")
-        elif preview_circuit_resources.total_qubits > ISOLATED_SYNTHESIS_QUBIT_LIMIT:
-            st.caption("Circuito esatto; sintesi ed esecuzione oltre il limite")
-        else:
-            st.caption("Disponibile dopo la valutazione PGM")
-    render_quantum_tool_strip()
-    preview_action_columns = st.columns(3)
-    preview_action_columns[0].button(
-        "Visualizza il circuito logico",
-        disabled=True,
-        width="stretch",
-        key="preview_logical_circuit_disabled",
-    )
-    preview_action_columns[1].button(
-        "Ottimizza e certifica equivalenza",
-        disabled=True,
-        width="stretch",
-        key="preview_optimizer_disabled",
-    )
-    preview_action_columns[2].button(
-        "Configura simulatore o QPU",
-        disabled=True,
-        width="stretch",
-        key="preview_execution_disabled",
-    )
-    st.caption(
-        "Questi comandi si attivano dopo la valutazione PGM quando la dimensione "
-        "del circuito rispetta i limiti indicati. Il campionamento PGM ideale può "
-        "restare disponibile anche quando la sintesi gate-by-gate è disabilitata."
-    )
-
-preview_complexities = paper_complexities(
-    n_train=n_train_estimate,
-    dimension=preview_encoded_dimension,
-    copies=copies,
-    class_count=spec.classes,
-    gram_rank=None,
-)
-st.dataframe(
-    complexity_frame(preview_complexities),
-    hide_index=True,
-    width="stretch",
-)
-st.caption(
-    "Le formule e la memoria asintotica seguono le Tabelle 1, 2, 5 e 6 dell'articolo. "
-    "I proxy sono conteggi dei termini dominanti, non FLOP misurati. Prima del run, "
-    "per k-PGM si usa il limite superiore r_Gc = min(N, d_sym); dopo il run compare il rank effettivo. "
-    "Le dimensioni mostrate usano, in modo prudenziale, il candidato di encoding "
-    "più grande. Dopo il run saranno ricalcolate sulla configurazione selezionata."
-)
-preview_conditions = adaptive_choice.conditions
-st.dataframe(
-    pd.DataFrame(
-        [
-            {
-                "Condizione (Rc-PGM vs k-PGM denso)": "Tempo di training",
-                "Disuguaglianza": "N > l^(1/3) d_sym",
-                "Soddisfatta": preview_conditions.training_time,
-            },
-            {
-                "Condizione (Rc-PGM vs k-PGM denso)": "Memoria di training",
-                "Disuguaglianza": "N > d_sym^2",
-                "Soddisfatta": preview_conditions.training_memory,
-            },
-            {
-                "Condizione (Rc-PGM vs k-PGM denso)": "Tempo e memoria di predizione",
-                "Disuguaglianza": "N > l d_sym^2 / (d + r_Gc)",
-                "Soddisfatta": preview_conditions.prediction,
-            },
-        ]
-    ),
-    hide_index=True,
-    width="stretch",
-)
-st.caption(
-    "Condizioni di vantaggio dell'Rc-PGM sul k-PGM denso dell'articolo, "
-    "valutate con N stimato e r_Gc = min(N, d_sym). Il backend viene scelto "
-    "confrontando i proxy di training più predizione sul test set di Rc-PGM, "
-    "k-PGM con feature esplicite e k-PGM denso: le tre realizzazioni danno lo "
-    "stesso classificatore."
-)
-st.caption(
-    "Il backend è scelto in base agli indici di complessità asintotici dell'articolo. "
-    "Per dimensioni piccole le costanti, trascurate da questi indici, possono rendere "
-    "un altro backend leggermente più veloce; i risultati non cambiano, perché le tre "
-    "realizzazioni definiscono lo stesso classificatore."
-)
+    else:
+        st.error(
+            f"Il backend esatto meno oneroso ({adaptive_backend}, dimensione "
+            f"{adaptive_dimension:,}) supera il limite prudenziale selezionato. "
+            "Aumenta il budget soltanto se il computer dispone realmente della RAM, "
+            "oppure richiedi manualmente una riduzione PCA."
+        )
+    with st.expander("Complessità e condizioni dell'articolo", expanded=False):
+        preview_complexities = paper_complexities(
+            n_train=n_train_estimate,
+            dimension=preview_encoded_dimension,
+            copies=copies,
+            class_count=spec.classes,
+            gram_rank=None,
+        )
+        st.dataframe(
+            complexity_frame(preview_complexities),
+            hide_index=True,
+            width="stretch",
+        )
+        st.caption(
+            "Le formule e la memoria asintotica seguono le Tabelle 1, 2, 5 e 6 dell'articolo. "
+            "I proxy sono conteggi dei termini dominanti, non FLOP misurati. Prima del run, "
+            "per k-PGM si usa il limite superiore r_Gc = min(N, d_sym); dopo il run compare il rank effettivo. "
+            "Le dimensioni mostrate usano, in modo prudenziale, il candidato di encoding "
+            "più grande. Dopo il run saranno ricalcolate sulla configurazione selezionata."
+        )
+        preview_conditions = adaptive_choice.conditions
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Condizione (Rc-PGM vs k-PGM denso)": "Tempo di training",
+                        "Disuguaglianza": "N > l^(1/3) d_sym",
+                        "Soddisfatta": preview_conditions.training_time,
+                    },
+                    {
+                        "Condizione (Rc-PGM vs k-PGM denso)": "Memoria di training",
+                        "Disuguaglianza": "N > d_sym^2",
+                        "Soddisfatta": preview_conditions.training_memory,
+                    },
+                    {
+                        "Condizione (Rc-PGM vs k-PGM denso)": "Tempo e memoria di predizione",
+                        "Disuguaglianza": "N > l d_sym^2 / (d + r_Gc)",
+                        "Soddisfatta": preview_conditions.prediction,
+                    },
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        st.caption(
+            "Condizioni di vantaggio dell'Rc-PGM sul k-PGM denso dell'articolo, "
+            "valutate con N stimato e r_Gc = min(N, d_sym). Il backend viene scelto "
+            "confrontando i proxy di training più predizione sul test set di Rc-PGM, "
+            "k-PGM con feature esplicite e k-PGM denso: le tre realizzazioni danno lo "
+            "stesso classificatore."
+        )
+        st.caption(
+            "Il backend è scelto in base agli indici di complessità asintotici dell'articolo. "
+            "Per dimensioni piccole le costanti, trascurate da questi indici, possono rendere "
+            "un altro backend leggermente più veloce; i risultati non cambiano, perché le tre "
+            "realizzazioni definiscono lo stesso classificatore."
+        )
+    with st.expander("Mappa delle attività", expanded=False):
+        with st.container(border=True, key="activity_overview"):
+            st.markdown("### Mappa delle attività")
+            st.caption(
+                "Le funzioni sono indipendenti e partono soltanto dal relativo comando. "
+                "Questa mappa anticipa ciò che diventerà disponibile dopo la valutazione."
+            )
+            activity_columns = st.columns(4)
+            with activity_columns[0]:
+                st.markdown("**① Valutazione PGM**")
+                st.write("Multi-seed, media e deviazione standard.")
+                st.caption("Pronta" if adaptive_feasible else "Bloccata dal budget")
+            with activity_columns[1]:
+                st.markdown("**② Confronto opzionale**")
+                st.write("Classificatore scelto o full comparison.")
+                st.caption("Avvio indipendente")
+            with activity_columns[2]:
+                st.markdown("**③ Risultati e test**")
+                st.write("Metriche, confusion matrix e singoli campioni.")
+                st.caption("Dopo la valutazione PGM")
+            with activity_columns[3]:
+                st.markdown("**④ Laboratorio quantistico**")
+                st.write("Circuito, verifica, optimizer, simulatori/QPU ed export.")
+                if not preview_circuit_resources.exact_materialization_allowed:
+                    st.caption("Schema simbolico; circuito esatto oltre il limite")
+                elif preview_circuit_resources.total_qubits > ISOLATED_SYNTHESIS_QUBIT_LIMIT:
+                    st.caption("Circuito esatto; sintesi ed esecuzione oltre il limite")
+                else:
+                    st.caption("Disponibile dopo la valutazione PGM")
+            render_quantum_tool_strip()
+            preview_action_columns = st.columns(3)
+            preview_action_columns[0].button(
+                "Visualizza il circuito logico",
+                disabled=True,
+                width="stretch",
+                key="preview_logical_circuit_disabled",
+            )
+            preview_action_columns[1].button(
+                "Ottimizza e certifica equivalenza",
+                disabled=True,
+                width="stretch",
+                key="preview_optimizer_disabled",
+            )
+            preview_action_columns[2].button(
+                "Configura simulatore o QPU",
+                disabled=True,
+                width="stretch",
+                key="preview_execution_disabled",
+            )
+            st.caption(
+                "Questi comandi si attivano dopo la valutazione PGM quando la dimensione "
+                "del circuito rispetta i limiti indicati. Il campionamento PGM ideale può "
+                "restare disponibile anche quando la sintesi gate-by-gate è disabilitata."
+            )
 
 scalable_full_features = True
 classical_run_allowed = adaptive_feasible
-
-if adaptive_feasible:
-    st.success(
-        f"Backend esatto previsto: {adaptive_backend}, dimensione numerica "
-        f"{adaptive_dimension:,}. Nessuna feature viene eliminata automaticamente. "
-        f"Picco prudenziale stimato: {human_bytes(adaptive_peak_bytes)}."
-    )
-else:
-    st.error(
-        f"Il backend esatto meno oneroso ({adaptive_backend}, dimensione "
-        f"{adaptive_dimension:,}) supera il limite prudenziale selezionato. "
-        "Aumenta il budget soltanto se il computer dispone realmente della RAM, "
-        "oppure richiedi manualmente una riduzione PCA."
-    )
 
 configuration_key = (
     selected_key,
@@ -2680,8 +2715,8 @@ run_button_label = (
     else "Esegui la valutazione multi-seed (circuito non materializzato)"
 )
 render_section_banner(
-    "Sezione 3 · opzionale",
-    "3. Confronto con altri classificatori",
+    "Sezione 1 · opzionale",
+    "1. Confronto con altri classificatori",
     "Avvia soltanto i benchmark che desideri; questa sezione non esegue automaticamente la PGM principale.",
 )
 st.write(
@@ -3021,7 +3056,7 @@ with st.container(border=True, key="pgm_run_panel"):
     st.markdown("### Avvia la valutazione PGM multi-seed")
     st.write(
         f"Il comando esegue {int(seed_count)} split stratificati e produce i "
-        "risultati della sezione 4. Il circuito usa soltanto lo split di "
+        "risultati della sezione 2. Il circuito usa soltanto lo split di "
         f"riferimento con seed {int(random_seed)} e non altera le statistiche."
     )
     if preview_circuit_resources.exact_materialization_allowed:
@@ -3070,14 +3105,23 @@ if run_clicked:
         st.exception(error)
 
 render_section_banner(
-    "Sezione 4",
-    "4. Risultati PGM",
+    "Sezione 2",
+    "2. Risultati PGM",
     "Statistiche multi-seed, equivalenza dei metodi, diagnosi e risultati campione per campione.",
 )
 saved_run = st.session_state.get("last_pgm_run")
 current_run_available = bool(
     isinstance(saved_run, dict)
     and saved_run.get("configuration_key") == configuration_key
+)
+render_sidebar_status(
+    sidebar_status,
+    backend=adaptive_backend,
+    backend_feasible=adaptive_feasible,
+    circuit_resources=preview_circuit_resources,
+    run_state=(
+        "current" if current_run_available else "stale" if saved_run else "missing"
+    ),
 )
 if not saved_run:
     st.info(
@@ -3444,8 +3488,8 @@ if current_run_available:
     )
 
     render_section_banner(
-        "Sezione 5 · laboratorio quantistico",
-        "5. Circuito quantistico della PGM",
+        "Sezione 3 · laboratorio quantistico",
+        "3. Circuito quantistico della PGM",
         "Circuito logico, classificazione, validazione, optimizer, simulatori, QPU ed export in un unico spazio protetto.",
     )
     render_quantum_tool_strip()
@@ -5846,7 +5890,7 @@ if current_run_available:
             if actual_feature_suggestion > 0:
                 st.info(
                     "Per attivare il circuito esatto con le copie e le classi "
-                    "correnti, abilita volontariamente la PCA nella sezione 1 e "
+                    "correnti, abilita volontariamente la PCA nella barra laterale e "
                     "imposta al massimo "
                     f"{actual_feature_suggestion} componenti. In alternativa riduci "
                     "il numero di copie. Nessuna feature viene ridotta "
@@ -5925,8 +5969,8 @@ elif saved_run:
 
 if not current_run_available:
     render_section_banner(
-        "Sezione 5 · laboratorio quantistico",
-        "5. Circuito quantistico della PGM",
+        "Sezione 3 · laboratorio quantistico",
+        "3. Circuito quantistico della PGM",
         "Circuito logico, classificazione, validazione, optimizer, simulatori, QPU ed export in un unico spazio protetto.",
     )
     render_quantum_tool_strip()
