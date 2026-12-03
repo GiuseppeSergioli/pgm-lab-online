@@ -32,6 +32,22 @@ class UserGuideTests(unittest.TestCase):
             self.assertGreater(len(content), 30_000, language)
             self.assertGreaterEqual(content.count(b"/Type /Page"), 10, language)
 
+    def test_guides_describe_the_sidebar_and_page_layout(self) -> None:
+        generator = (PROJECT_ROOT / "scripts" / "generate_user_guides.py").read_text(
+            encoding="utf-8"
+        )
+        for text in (
+            "Nella barra laterale",
+            "Laboratorio quantistico",
+            "Impostazioni avanzate",
+            "In the sidebar",
+            "Quantum laboratory",
+            "Advanced settings",
+        ):
+            self.assertIn(text, generator)
+        for outdated in ("sezione 3", "sezione 4", "Section 3", "Section 4", "bandiere"):
+            self.assertNotIn(outdated, generator)
+
     def test_app_selects_the_guide_from_the_active_language(self) -> None:
         source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
 

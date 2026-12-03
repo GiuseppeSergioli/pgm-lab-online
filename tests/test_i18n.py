@@ -135,11 +135,11 @@ class InternationalizationTests(unittest.TestCase):
         )
         self.assertEqual(backend.calls[1]["label"], "Numerical diagnostics")
 
-    def test_app_has_two_flags_and_no_internal_neumark_note(self) -> None:
+    def test_app_has_two_language_buttons_and_no_internal_neumark_note(self) -> None:
         source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('APP_VERSION = "5.5.0"', source)
-        self.assertIn('"🇮🇹"', source)
-        self.assertIn('"🇬🇧"', source)
+        self.assertIn('"IT",\n                key="language_it"', source)
+        self.assertIn('"EN",\n                key="language_en"', source)
         self.assertIn('LANGUAGE_SESSION_KEY = "pgm_interface_language"', source)
         self.assertNotIn("Neumark nel paper", source)
 

@@ -139,8 +139,8 @@ _st.markdown(
       :root {color-scheme: only light;}
       html, body, [data-testid="stAppViewContainer"], .stApp {color-scheme: light;}
       .stApp {
-        background: linear-gradient(180deg, #f7f9ff 0%, #ffffff 28rem);
-        color: #202531;
+        background: #f5f8fb;
+        color: #1b2738;
       }
       .block-container {
         width: 100%; max-width: 1320px;
@@ -150,28 +150,35 @@ _st.markdown(
       .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
       .stApp [data-testid="stMarkdownContainer"],
       .stApp [data-testid="stWidgetLabel"],
-      .stApp [data-testid="stExpander"] summary {color: #202531;}
+      .stApp [data-testid="stExpander"] summary {color: #1b2738;}
       .stApp [data-testid="stMarkdownContainer"] p,
       .stApp [data-testid="stMarkdownContainer"] li,
       .stApp [data-testid="stWidgetLabel"] p,
-      .stApp [data-testid="stExpander"] summary p {color: #202531;}
+      .stApp [data-testid="stExpander"] summary p {color: #1b2738;}
+      .stApp h1 {font-size: 1.5rem; font-weight: 700; letter-spacing: 0;}
+      .stApp h2 {font-size: 1.35rem; font-weight: 700;}
+      .stApp h3 {font-size: 1.15rem; font-weight: 700;}
+      .stApp h4 {font-size: 1rem; font-weight: 700;}
       .stApp [data-testid="stCaptionContainer"],
       .stApp [data-testid="stCaptionContainer"] p,
-      .small-note {color: #5f6b7a;}
+      .small-note {color: #526075;}
+      .stApp [data-testid="stCaptionContainer"] p {font-size: .82rem;}
       .stApp [data-baseweb="select"] > div,
       .stApp [data-baseweb="input"] > div,
       .stApp input, .stApp textarea {
-        background-color: #ffffff; color: #202531;
+        background-color: #ffffff; color: #1b2738;
       }
+      .stApp [data-baseweb="select"] > div,
+      .stApp [data-baseweb="input"] > div {border-color: #c7d3df;}
       .stApp [data-testid="stFileUploaderDropzone"] {
-        background: #f7f9ff;
-        border: 2px dashed #7d8fc9;
-        border-radius: 0.9rem;
+        background: #ffffff;
+        border: 2px dashed #c7d3df;
+        border-radius: 8px;
         padding: 1rem;
       }
       .stApp [data-testid="stFileUploaderDropzone"]:hover {
-        background: #eef2ff;
-        border-color: #5268ad;
+        background: #eef4fa;
+        border-color: #6f42c1;
       }
       .stApp [data-baseweb="select"] *,
       .stApp [data-baseweb="input"] *,
@@ -180,97 +187,142 @@ _st.markdown(
       .stApp [data-testid="stCheckbox"] label,
       .stApp [data-testid="stCheckbox"] label p,
       .stApp [data-testid="stToggle"] label,
-      .stApp [data-testid="stToggle"] label p {color: #202531;}
-      [data-testid="stMetricValue"] {font-size: 1.55rem; color: #202531;}
-      [data-testid="stMetricLabel"] {color: #4d586b;}
+      .stApp [data-testid="stToggle"] label p {color: #1b2738;}
+
+      /* Boxes, metrics and expanders: white cards with thin grey-blue rules. */
+      [data-testid="stVerticalBlockBorderWrapper"],
+      .stApp [data-testid="stVerticalBlock"][class*="st-key-"] {
+        border-color: #d3dde8;
+      }
+      [data-testid="stMetricValue"] {font-size: 1.35rem; font-weight: 500; color: #1b2738;}
+      [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] p {
+        color: #526075; font-size: .82rem;
+      }
       [data-testid="stMetric"] {
-        background: rgba(255,255,255,.88); border: 1px solid #e1e6f0;
-        border-radius: 14px; padding: .75rem 1rem; box-shadow: 0 5px 18px rgba(33,43,74,.05);
-        min-width: 0;
+        background: #ffffff; border: 1px solid #d3dde8;
+        border-radius: 6px; padding: .55rem .75rem; min-width: 0;
       }
-      [data-testid="stTabs"] [role="tablist"] {gap: .35rem; flex-wrap: wrap;}
-      [data-testid="stTabs"] {
-        margin-top: .45rem; padding: .65rem .7rem .85rem;
-        background: rgba(255,255,255,.82); border: 1px solid #d9d4ee;
-        border-radius: 14px; box-shadow: 0 6px 18px rgba(33,43,74,.05);
+      .st-key-feasibility_overview [data-testid="stMetric"],
+      .st-key-pgm_run_panel [data-testid="stMetric"] {
+        background: #f5f8fb; border-color: transparent;
       }
+      .stApp [data-testid="stExpander"] details {
+        background: #ffffff; border: 1px solid #c7d3df; border-radius: 6px;
+      }
+      [data-testid="stAlert"] {border-radius: 8px;}
+
+      /* Tabs: plain labels on a rule, the active one bold with a purple line. */
+      [data-testid="stTabs"] [role="tablist"] {
+        gap: 0 1.15rem; flex-wrap: wrap; border-bottom: 1px solid #d3dde8;
+      }
+      [data-testid="stTabs"] {margin-top: .45rem;}
       [data-testid="stTab"] {
-        background: #edf1fb; border-radius: 10px 10px 0 0; padding: .55rem .9rem;
-        color: #263247;
+        background: transparent; padding: .4rem 0; color: #526075;
       }
-      [data-testid="stTab"] p {color: #263247;}
-      [data-testid="stTab"][aria-selected="true"] {
-        background: #ded8f8; box-shadow: inset 0 -3px 0 #6f42c1;
+      [data-testid="stTab"] p {color: #526075; font-size: .9rem;}
+      [data-testid="stTab"][aria-selected="true"] p {color: #1b2738; font-weight: 700;}
+      [data-testid="stTab"] .react-aria-SelectionIndicator {
+        background-color: #6f42c1; height: 2px;
       }
-      [data-testid="stTab"][aria-selected="true"] p {color: #6f42c1; font-weight: 700;}
-      [data-testid="stTab"] .react-aria-SelectionIndicator {background-color: #6f42c1;}
-      [data-testid="stAlert"] {border-radius: 12px;}
-      div.stButton > button, div.stDownloadButton > button {
-        border-radius: 10px; max-width: 100%; min-height: 2.75rem;
+
+      /* Buttons: white with a thin rule; primary buttons in the app purple. */
+      div.stButton button, div.stDownloadButton button {
+        border-radius: 7px; max-width: 100%; min-height: 2.6rem;
         white-space: normal; overflow-wrap: anywhere;
-        border: 1px solid #8b82bd; font-weight: 650;
-        box-shadow: 0 4px 12px rgba(66, 53, 120, .10);
-        transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+        border: 1px solid #c7d3df; font-weight: 500;
+        box-shadow: none; transition: border-color .12s ease;
       }
-      div.stButton > button:not([kind="primary"]),
-      div.stDownloadButton > button {
-        background: linear-gradient(180deg, #ffffff 0%, #f2effc 100%);
-        color: #342a61;
+      div.stButton button:not([kind="primary"]),
+      div.stDownloadButton button {
+        background: #ffffff; color: #1b2738;
       }
-      div.stButton > button:hover:not(:disabled),
-      div.stDownloadButton > button:hover:not(:disabled) {
-        transform: translateY(-1px); border-color: #6f42c1;
-        box-shadow: 0 7px 16px rgba(66, 53, 120, .16);
+      div.stButton button:hover:not(:disabled),
+      div.stDownloadButton button:hover:not(:disabled) {border-color: #6f42c1;}
+      div.stButton button[kind="primary"] {
+        background: #6f42c1; border-color: #6f42c1;
       }
-      div.stButton > button:disabled,
-      div.stDownloadButton > button:disabled {
-        opacity: .58; box-shadow: none; background: #f2f3f7;
+      div.stButton button:disabled,
+      div.stDownloadButton button:disabled {
+        opacity: .58; background: #eef4fa;
       }
-      div.stButton > button[kind="primary"] p {color: #ffffff;}
-      .section-banner {
-        margin: 1.7rem 0 .85rem; padding: 1rem 1.15rem;
-        background: linear-gradient(105deg, #ffffff 0%, #f3f1fc 100%);
-        border: 1px solid #d9d4ee; border-left: 5px solid #6f42c1;
-        border-radius: 14px; box-shadow: 0 7px 22px rgba(33,43,74,.06);
+      div.stButton button[kind="primary"] p {color: #ffffff;}
+
+      /* Segmented controls: the selected option is dark, as in the mockup. */
+      [data-testid="stButtonGroup"] [role="radiogroup"] {gap: 0;}
+      [data-testid="stButtonGroup"] button[data-variant="segmented_control"] {
+        background: #ffffff; color: #1b2738; border-color: #c7d3df;
+        min-height: 2.4rem;
       }
-      .section-banner .section-kicker {
-        color: #6f42c1; font-size: .76rem; font-weight: 800;
-        letter-spacing: .08em; text-transform: uppercase;
+      [data-testid="stButtonGroup"] button[data-variant="segmented_control"][aria-checked="true"] {
+        background: #1b2738; border-color: #1b2738;
       }
-      .section-banner h2 {margin: .12rem 0 .25rem; font-size: 1.55rem;}
-      .section-banner p {margin: 0; color: #596579;}
+      [data-testid="stButtonGroup"] button[data-variant="segmented_control"][aria-checked="true"] p {
+        color: #ffffff;
+      }
+
+      /* Page title: plain heading and caption instead of a card. */
+      .section-banner {margin: .2rem 0 .9rem; padding: 0;}
+      .section-banner .section-kicker {display: none;}
+      .section-banner h2 {
+        margin: 0 0 .2rem; padding: 0; font-size: 1.5rem; font-weight: 700;
+      }
+      .stApp .section-banner p {margin: 0; color: #526075; font-size: .85rem;}
       .quantum-tool-strip {
-        margin: .65rem 0 1rem; padding: .8rem 1rem;
-        border: 1px solid #cfc7ed; border-radius: 13px;
-        background: linear-gradient(90deg, #f7f5ff 0%, #eef8ff 100%);
-        color: #302657; font-weight: 650;
+        margin: .65rem 0 1rem; padding: .7rem .9rem;
+        border: 1px solid #d3dde8; border-radius: 8px;
+        background: #ffffff; color: #1b2738; font-weight: 500;
       }
-      .st-key-pgm_run_panel {
-        border-color: #9a8bd6 !important;
-        box-shadow: 0 8px 22px rgba(66,53,120,.09);
+      .st-key-feasibility_overview, .st-key-pgm_run_panel,
+      .st-key-lab_run_status, .st-key-activity_overview {
+        background: #ffffff; border-color: #d3dde8 !important;
       }
-      .st-key-feasibility_overview, .st-key-lab_run_status {
-        border-color: #cfc7ed !important;
+      [class*="st-key-open_lab_from_"] div.stButton button {
+        border: 1px dashed #8fb7d6; background: #eef7fe; color: #1b2738;
+        justify-content: flex-start;
       }
-      [class*="st-key-open_lab_from_"] div.stButton > button {
-        border: 1px dashed #6f42c1; background: #f7f5ff; color: #4b2a8c;
-      }
-      .st-key-activity_overview {
-        border-color: #cfc7ed !important;
-        background: rgba(255,255,255,.72);
-      }
+      [class*="st-key-open_lab_from_"] div.stButton button p {font-weight: 700;}
+
+      /* Sidebar: logo, badge with the language switch, pages as a menu. */
+      [data-testid="stSidebar"] {background: #e9eff5; border-right: 1px solid #d3dde8;}
+      [data-testid="stSidebar"] .stApp, [data-testid="stSidebarContent"] {background: #e9eff5;}
+      .sidebar-logo {font-weight: 700; font-size: 1.07rem; color: #1b2738; margin: 0 0 .1rem;}
       .st-key-language_switcher {
-        margin-bottom: -.65rem; padding-top: .2rem; overflow: visible;
+        align-items: center; gap: .6rem; overflow: visible; margin-bottom: .2rem;
       }
       .st-key-language_switcher [data-testid="stImage"] img {
-        width: 4.1rem; height: 4.1rem; object-fit: cover;
-        border-radius: 50%; border: 2px solid #7968cf;
-        box-shadow: 0 4px 14px rgba(48,38,87,.20);
+        width: 3rem; height: 3rem; object-fit: cover; border-radius: 50%;
+        box-shadow: 0 0 0 2px #ffffff, 0 0 0 3px #6f42c1;
       }
-      .st-key-language_switcher div.stButton > button {
-        min-width: 3rem; min-height: 2.45rem; padding: .25rem .65rem;
-        font-size: 1.25rem; line-height: 1;
+      .st-key-language_buttons {
+        gap: 0 !important; width: fit-content; flex: 0 0 auto;
+        border: 1px solid #c7d3df; border-radius: 8px; overflow: hidden;
       }
+      .st-key-language_buttons div.stButton button {
+        min-width: 2.7rem; min-height: 2.4rem; padding: .25rem .8rem;
+        border: 0; border-radius: 0; font-size: .9rem;
+      }
+      .st-key-language_buttons div.stButton button[kind="primary"] {
+        background: #1b2738;
+      }
+      .st-key-active_page [data-testid="stRadioGroup"] {gap: 2px; row-gap: 2px; width: 100%;}
+      .st-key-active_page [data-testid="stRadioGroup"] > div {width: 100%;}
+      [data-testid="stSidebar"] h3 {font-size: .95rem; margin-top: .4rem;}
+      .st-key-active_page [data-testid="stRadioOption"] {
+        width: 100%; padding: .5rem .65rem; border-radius: 6px; margin: 0;
+        min-height: 2.25rem; cursor: pointer;
+      }
+      .st-key-active_page [data-testid="stRadioOption"] > div > div:first-child {
+        display: none;
+      }
+      .st-key-active_page [data-testid="stRadioOption"]:hover {background: rgba(255,255,255,.55);}
+      .st-key-active_page [data-testid="stRadioOption"][data-selected="true"] {
+        background: #ffffff;
+      }
+      .st-key-active_page [data-testid="stRadioOption"][data-selected="true"] p {
+        font-weight: 700;
+      }
+      .st-key-active_page, .st-key-active_page [data-testid="stRadio"] {width: 100% !important;}
+
       [data-testid="stRadio"] [role="radiogroup"] {
         flex-wrap: wrap; row-gap: .45rem; column-gap: 1rem;
       }
@@ -295,8 +347,7 @@ _st.markdown(
           flex: 1 1 calc(50% - .75rem) !important;
           width: auto !important; min-width: 16rem !important;
         }
-        [data-testid="stTabs"] [role="tablist"] {row-gap: .45rem;}
-        [data-testid="stTab"] {flex: 1 1 auto; justify-content: center;}
+        [data-testid="stTabs"] [role="tablist"] {row-gap: .2rem;}
       }
 
       /* Phone: a single readable column, touch-sized controls and compact type. */
@@ -307,19 +358,15 @@ _st.markdown(
           padding-left: max(.75rem, env(safe-area-inset-left));
           padding-right: max(.75rem, env(safe-area-inset-right));
         }
-        .stApp h1 {font-size: 2rem; line-height: 1.15;}
-        .stApp h2 {font-size: 1.55rem; line-height: 1.22;}
-        .stApp h3 {font-size: 1.25rem; line-height: 1.25;}
+        .stApp h1, .section-banner h2 {font-size: 1.35rem; line-height: 1.2;}
+        .stApp h2 {font-size: 1.25rem; line-height: 1.22;}
+        .stApp h3 {font-size: 1.1rem; line-height: 1.25;}
         [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
           flex: 1 1 100% !important;
           width: 100% !important; min-width: 0 !important;
         }
         [data-testid="stMetric"] {padding: .65rem .8rem;}
-        [data-testid="stMetricValue"] {font-size: 1.3rem;}
-        [data-testid="stTab"] {
-          flex: 1 1 calc(50% - .35rem); min-width: 8.5rem;
-          padding: .5rem .55rem;
-        }
+        [data-testid="stMetricValue"] {font-size: 1.2rem;}
         [data-testid="stSelectbox"], [data-testid="stNumberInput"],
         [data-testid="stTextInput"], [data-testid="stTextArea"],
         [data-testid="stSlider"], [data-testid="stSelectSlider"] {
@@ -2004,30 +2051,39 @@ def render_language_selector() -> None:
     """Render the two explicit language flags without affecting scientific state."""
 
     active_language = current_language()
+    _st.markdown('<div class="sidebar-logo">PGM Lab</div>', unsafe_allow_html=True)
     with _st.container(
         key="language_switcher",
         horizontal=True,
         wrap=False,
         horizontal_alignment="left",
+        vertical_alignment="center",
         gap="small",
     ):
         if BRAND_BADGE_PATH.is_file():
             _st.image(
                 str(BRAND_BADGE_PATH),
-                width=66,
+                width=48,
             )
-        italian_clicked = _st.button(
-            "🇮🇹",
-            key="language_it",
-            help="Italiano",
-            type="primary" if active_language == "it" else "secondary",
-        )
-        english_clicked = _st.button(
-            "🇬🇧",
-            key="language_en",
-            help="English",
-            type="primary" if active_language == "en" else "secondary",
-        )
+        with _st.container(
+            key="language_buttons",
+            horizontal=True,
+            wrap=False,
+            gap=None,
+            width="content",
+        ):
+            italian_clicked = _st.button(
+                "IT",
+                key="language_it",
+                help="Italiano",
+                type="primary" if active_language == "it" else "secondary",
+            )
+            english_clicked = _st.button(
+                "EN",
+                key="language_en",
+                help="English",
+                type="primary" if active_language == "en" else "secondary",
+            )
     requested_language = (
         "it" if italian_clicked else "en" if english_clicked else active_language
     )
@@ -2093,11 +2149,6 @@ with st.sidebar:
         format_func=lambda page: APP_PAGES[page][1],
     )
 
-st.title("PGM Lab")
-st.caption(
-    f"Versione {APP_VERSION} · PGM equivalenti, benchmark statistici e "
-    "integrazione quantistica protetta"
-)
 render_section_banner(*APP_PAGES[active_page])
 catalog_slot = (
     st.expander("Catalogo dei dataset disponibili", expanded=False)
@@ -2487,6 +2538,10 @@ with st.sidebar:
         f"tol 10^-{int(tolerance_exponent)}"
     )
     sidebar_status = st.container(key="sidebar_status")
+    st.caption(
+        f"Versione {APP_VERSION} · PGM equivalenti, benchmark statistici e "
+        "integrazione quantistica protetta"
+    )
 
 
 selected_feature_count = requested_feature_count(
