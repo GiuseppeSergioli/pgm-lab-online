@@ -191,41 +191,6 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Numero di seed di valutazione": "Number of evaluation seeds",
     "Prior di classe": "Class prior",
     "Soglia spettrale (tol)": "Spectral threshold (tol)",
-    "Mappa delle attività": "Activity map",
-    "### Mappa delle attività": "### Activity map",
-    "① Valutazione PGM": "① PGM evaluation",
-    "② Confronto opzionale": "② Optional comparison",
-    "③ Risultati e test": "③ Results and testing",
-    "④ Laboratorio quantistico": "④ Quantum laboratory",
-    "**① Valutazione PGM**": "**① PGM evaluation**",
-    "**② Confronto opzionale**": "**② Optional comparison**",
-    "**③ Risultati e test**": "**③ Results and testing**",
-    "**④ Laboratorio quantistico**": "**④ Quantum laboratory**",
-    "Multi-seed, media e deviazione standard.": (
-        "Multi-seed evaluation, mean, and standard deviation."
-    ),
-    "Classificatore scelto o full comparison.": (
-        "Selected classifier or full comparison."
-    ),
-    "Metriche, confusion matrix e singoli campioni.": (
-        "Metrics, confusion matrix, and individual samples."
-    ),
-    "Circuito, verifica, optimizer, simulatori/QPU ed export.": (
-        "Circuit, validation, optimizer, simulators/QPUs, and export."
-    ),
-    "Pronta": "Ready",
-    "Bloccata dal budget": "Blocked by the budget",
-    "Avvio indipendente": "Independent launch",
-    "Dopo la valutazione PGM": "After PGM evaluation",
-    "Schema simbolico; circuito esatto oltre il limite": (
-        "Symbolic diagram; exact circuit above the limit"
-    ),
-    "Circuito esatto; sintesi ed esecuzione oltre il limite": (
-        "Exact circuit; synthesis and execution above the limit"
-    ),
-    "Disponibile dopo la valutazione PGM": (
-        "Available after PGM evaluation"
-    ),
     "Circuito logico": "Logical circuit",
     "Classificazione test": "Test classification",
     "Validazione matematica": "Mathematical validation",
@@ -234,12 +199,6 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Esporta": "Export",
     "Visualizza il circuito logico": "View the logical circuit",
     "Configura simulatore o QPU": "Configure a simulator or QPU",
-    "Le funzioni sono indipendenti e partono soltanto dal relativo comando. Questa mappa anticipa ciò che diventerà disponibile dopo la valutazione.": (
-        "Functions are independent and start only from their own command. This map previews what becomes available after evaluation."
-    ),
-    "Questi comandi si attivano dopo la valutazione PGM quando la dimensione del circuito rispetta i limiti indicati. Il campionamento PGM ideale può restare disponibile anche quando la sintesi gate-by-gate è disabilitata.": (
-        "These commands activate after PGM evaluation when the circuit size meets the stated limits. Ideal PGM sampling may remain available even when gate-by-gate synthesis is disabled."
-    ),
     "N training stimato": "Estimated training N",
     "Feature originali": "Original features",
     "Feature codificate": "Encoded features",

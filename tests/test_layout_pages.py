@@ -60,6 +60,30 @@ class PageLayoutTests(unittest.TestCase):
         self.open("confronto")
         self.assertEqual(self.app.session_state["comparison_mode"], "binary")
 
+    def test_comparison_page_starts_with_a_compact_status_row(self) -> None:
+        self.open("confronto")
+        headings = [item.value for item in self.app.main.markdown]
+        self.assertNotIn("### Dimensioni e fattibilità", headings)
+        self.assertIn("**Iris** · c = 2 · 10 seed di valutazione", headings)
+        self.assertIn(":green-badge[r-PGM]", headings)
+        self.assertIn(":blue-badge[6 qubit]", headings)
+        expanders = [expander.label for expander in self.app.main.expander]
+        self.assertEqual(expanders[0], "Dimensioni e fattibilità")
+        self.assertIn(
+            "N training stimato",
+            [metric.label for metric in self.app.main.expander[0].metric],
+        )
+
+    def test_pgm_page_has_no_activity_map(self) -> None:
+        expanders = [expander.label for expander in self.app.main.expander]
+        self.assertNotIn("Mappa delle attività", expanders)
+        self.assertIn("Complessità e condizioni dell'articolo", expanders)
+        self.assertEqual(
+            [button.key for button in self.app.main.button if button.disabled
+             and button.key and button.key.startswith("preview_")],
+            [],
+        )
+
     def test_lab_status_follows_the_run(self) -> None:
         self.open("laboratorio")
         self.assertIn(":gray-badge[nessun run eseguito]", _badges(self.app.main))

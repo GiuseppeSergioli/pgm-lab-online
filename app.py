@@ -273,7 +273,7 @@ _st.markdown(
         background: #ffffff; color: #1b2738; font-weight: 500;
       }
       .st-key-feasibility_overview, .st-key-pgm_run_panel,
-      .st-key-lab_run_status, .st-key-activity_overview {
+      .st-key-lab_run_status, .st-key-compact_status {
         background: #ffffff; border-color: #d3dde8 !important;
       }
       [class*="st-key-open_lab_from_"] div.stButton button {
@@ -2615,23 +2615,60 @@ def render_backend_notice() -> None:
         )
 
 
+def render_dimension_metrics() -> None:
+    metric_1, metric_2, metric_3, metric_4, metric_5 = st.columns(5)
+    metric_1.metric("N training stimato", f"{n_train_estimate:,}")
+    metric_2.metric("Feature originali", f"{spec.features:,}")
+    metric_3.metric(
+        "Dimensioni candidate (ampiezza / stereografico)",
+        f"{tensor_base_feature_count:,} / {stereographic_encoded_dimension:,}",
+    )
+    metric_4.metric("d^c (c-PGM)", f"{tensor_dimension:,}")
+    metric_5.metric("d_sym (r-PGM)", f"{symmetric_dimension:,}")
+
+
+def render_compact_status() -> None:
+    """One-line summary of the current parameters, with the details on demand."""
+
+    with st.container(border=True, key="compact_status"):
+        with st.container(
+            horizontal=True,
+            gap="small",
+            vertical_alignment="center",
+            key="compact_status_row",
+        ):
+            st.markdown(
+                f"**{spec.display_name}** · c = {copies} · "
+                f"{int(seed_count)} seed di valutazione"
+            )
+            if adaptive_feasible:
+                st.badge(adaptive_backend, color="green")
+            else:
+                st.badge("Backend oltre il budget", color="red")
+            if preview_circuit_resources.exact_materialization_allowed:
+                st.badge(
+                    f"{preview_circuit_resources.total_qubits} qubit", color="blue"
+                )
+            else:
+                st.badge(
+                    f"{preview_circuit_resources.total_qubits} qubit, solo schema",
+                    color="orange",
+                )
+        with st.expander("Dimensioni e fattibilità", expanded=False):
+            render_dimension_metrics()
+            render_backend_notice()
+
+
 def render_feasibility_overview(*, compact: bool) -> None:
     """Dimensions, circuit size and backend of the current parameters."""
 
+    if compact:
+        render_compact_status()
+        return
     with st.container(border=True, key="feasibility_overview"):
         st.markdown("### Dimensioni e fattibilità")
-        metric_1, metric_2, metric_3, metric_4, metric_5 = st.columns(5)
-        metric_1.metric("N training stimato", f"{n_train_estimate:,}")
-        metric_2.metric("Feature originali", f"{spec.features:,}")
-        metric_3.metric(
-            "Dimensioni candidate (ampiezza / stereografico)",
-            f"{tensor_base_feature_count:,} / {stereographic_encoded_dimension:,}",
-        )
-        metric_4.metric("d^c (c-PGM)", f"{tensor_dimension:,}")
-        metric_5.metric("d_sym (r-PGM)", f"{symmetric_dimension:,}")
-        if compact:
-            render_backend_notice()
-            return
+        render_dimension_metrics()
+
 
         if manual_feature_reduction:
             st.info(
@@ -2745,60 +2782,6 @@ def render_feasibility_overview(*, compact: bool) -> None:
                 "un altro backend leggermente più veloce; i risultati non cambiano, perché le tre "
                 "realizzazioni definiscono lo stesso classificatore."
             )
-        with st.expander("Mappa delle attività", expanded=False):
-            with st.container(border=True, key="activity_overview"):
-                st.markdown("### Mappa delle attività")
-                st.caption(
-                    "Le funzioni sono indipendenti e partono soltanto dal relativo comando. "
-                    "Questa mappa anticipa ciò che diventerà disponibile dopo la valutazione."
-                )
-                activity_columns = st.columns(4)
-                with activity_columns[0]:
-                    st.markdown("**① Valutazione PGM**")
-                    st.write("Multi-seed, media e deviazione standard.")
-                    st.caption("Pronta" if adaptive_feasible else "Bloccata dal budget")
-                with activity_columns[1]:
-                    st.markdown("**② Confronto opzionale**")
-                    st.write("Classificatore scelto o full comparison.")
-                    st.caption("Avvio indipendente")
-                with activity_columns[2]:
-                    st.markdown("**③ Risultati e test**")
-                    st.write("Metriche, confusion matrix e singoli campioni.")
-                    st.caption("Dopo la valutazione PGM")
-                with activity_columns[3]:
-                    st.markdown("**④ Laboratorio quantistico**")
-                    st.write("Circuito, verifica, optimizer, simulatori/QPU ed export.")
-                    if not preview_circuit_resources.exact_materialization_allowed:
-                        st.caption("Schema simbolico; circuito esatto oltre il limite")
-                    elif preview_circuit_resources.total_qubits > ISOLATED_SYNTHESIS_QUBIT_LIMIT:
-                        st.caption("Circuito esatto; sintesi ed esecuzione oltre il limite")
-                    else:
-                        st.caption("Disponibile dopo la valutazione PGM")
-                render_quantum_tool_strip()
-                preview_action_columns = st.columns(3)
-                preview_action_columns[0].button(
-                    "Visualizza il circuito logico",
-                    disabled=True,
-                    width="stretch",
-                    key="preview_logical_circuit_disabled",
-                )
-                preview_action_columns[1].button(
-                    "Ottimizza e certifica equivalenza",
-                    disabled=True,
-                    width="stretch",
-                    key="preview_optimizer_disabled",
-                )
-                preview_action_columns[2].button(
-                    "Configura simulatore o QPU",
-                    disabled=True,
-                    width="stretch",
-                    key="preview_execution_disabled",
-                )
-                st.caption(
-                    "Questi comandi si attivano dopo la valutazione PGM quando la dimensione "
-                    "del circuito rispetta i limiti indicati. Il campionamento PGM ideale può "
-                    "restare disponibile anche quando la sintesi gate-by-gate è disabilitata."
-                )
 
 
 scalable_full_features = True

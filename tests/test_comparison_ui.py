@@ -20,14 +20,18 @@ class ComparisonUiTests(unittest.TestCase):
         self.assertLess(comparison, results)
         self.assertLess(results, lab)
 
-    def test_quantum_tools_are_previewed_before_the_main_run(self) -> None:
+    def test_quantum_tools_are_listed_only_in_the_laboratory(self) -> None:
         source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
 
-        activity_map = source.index('key="activity_overview"')
-        run_button = source.index('key="run_multiseed_pgm"')
-        self.assertLess(activity_map, run_button)
-        self.assertIn("render_quantum_tool_strip()", source)
-        self.assertIn('key="preview_optimizer_disabled"', source)
+        self.assertNotIn('key="activity_overview"', source)
+        self.assertNotIn('"Mappa delle attività"', source)
+        self.assertNotIn('key="preview_optimizer_disabled"', source)
+        calls = source.split("def render_quantum_tool_strip()", 1)[1]
+        self.assertEqual(calls.count("render_quantum_tool_strip()"), 2)
+        self.assertLess(
+            source.index("elif active_page == PAGE_LAB:"),
+            source.index("        render_quantum_tool_strip()"),
+        )
         self.assertIn('key="placeholder_execution_disabled"', source)
 
     def test_circuit_limits_expand_only_the_safe_layers(self) -> None:
