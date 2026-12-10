@@ -1,0 +1,3 @@
+# Strumenti per eseguire la suite di test in locale.
+# Prima installare requirements.txt.
+pytest>=8

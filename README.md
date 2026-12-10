@@ -17,6 +17,60 @@ rank numerico, tempi osservati e complessità teoriche di tempo e memoria. Dopo 
 training costruisce inoltre una dilatazione di Naimark della PGM, ne disegna il
 circuito Qiskit e verifica le sue probabilità sul test set.
 
+I tre classificatori sono quelli del pacchetto **qunica** (`qunica/classifiers`):
+`CPGM`, `KPGM` e `RcPGM`. L'app li usa direttamente per training e predizione.
+
+## Interfaccia
+
+- **Barra laterale.** In alto ci sono il logo, il badge del progetto e il
+  selettore di lingua IT/EN, poi le quattro pagine dell'app. Sotto si trovano i
+  **Dati e parametri PGM**, validi per tutte le pagine: dataset, caricamento di
+  un dataset personale, numero di copie `c`, budget RAM, riduzione PCA manuale ed
+  expander **Impostazioni avanzate** (quota test, seed iniziale, prior, numero di
+  seed di valutazione, soglia spettrale `tol`). Da chiuso, l'expander riporta in
+  una riga i valori in uso. In fondo, alcuni chip riassumono backend previsto,
+  qubit del circuito e stato del run.
+- **Classificazione PGM.** Box **Dimensioni e fattibilità**, pulsante **Esegui la
+  valutazione multi-seed** e risultati in quattro schede: *Riepilogo multi-seed*,
+  *Encoding e rescaling*, *Classificazione test*, *Equivalenza e diagnostica*.
+- **Confronto classificatori.** Confronto con un classificatore standard sul
+  dataset selezionato, oppure **full comparison** su tutti i dataset binari del
+  catalogo, che ignora il dataset scelto nella barra laterale. Il confronto sul
+  dataset selezionato salva anche il run PGM, che diventa il run corrente del
+  laboratorio.
+- **Laboratorio quantistico.** Una riga di stato indica il run in uso e se i
+  parametri sono cambiati. Seguono circuito logico, classificazione test dal
+  circuito, validazione matematica, ottimizzazione certificata, esecuzione su
+  simulatori o QPU ed export.
+- **Guida e teoria.** Significato dell'equivalenza tra le formulazioni, note sulla
+  complessità e download della guida PDF nella lingua attiva.
+
+Parametri e risultati restano gli stessi quando si cambia pagina o lingua. Lo
+stile segue il mockup approvato: font Hanken Grotesk e accenti nel viola
+`#6F42C1` (`.streamlit/config.toml`).
+
+## Aggiornamenti di dicembre 2026 (versione 5.5.0)
+
+- **Classificatori qunica.** `pgm_core.py` usa `CPGM`, `KPGM` e `RcPGM` di
+  `qunica/classifiers`, con gli encoding di qunica (`amplit`, `stereo` con
+  `rescale`). qunica dipende da PyTorch: `requirements.txt` installa
+  `torch==2.5.1` (su Linux dalla build CPU).
+- **Backend scelto con i proxy dell'articolo.** Il backend esatto è scelto tra
+  r-PGM, k-PGM con feature esplicite (`KPGM(solver="auto")`) e k-PGM denso,
+  sommando costo di training e costo di predizione sul test set, con il vincolo
+  del budget di memoria. `complexity.py` riporta le formule dell'articolo,
+  compresa la riga della k-PGM con feature esplicite, e la pagina di
+  classificazione mostra le condizioni dell'articolo con i valori del dataset.
+- **Soglia assoluta `tol`.** Default `1e-10` come nell'articolo, regolabile da
+  `1e-4` a `1e-12`. La stessa soglia assoluta vale per i tre classificatori e per
+  il circuito quantistico, che riproduce `RcPGM.predict_proba` entro `1e-12`.
+- **Prior uniformi di default.** Con prior empirici, sui dataset sbilanciati la
+  PGM tende a predire la classe maggioritaria; i prior uniformi
+  (`class_weight='balanced'` in qunica) sono ora la scelta predefinita.
+- **Nuova interfaccia.** Barra laterale con i parametri, quattro pagine, schede
+  dei risultati e stile del mockup (vedi *Interfaccia*). Le guide PDF sono state
+  rigenerate con il nuovo layout.
+
 ## Novità della versione 5.5.0
 
 - il comando principale **Esegui la valutazione multi-seed** è stato spostato
@@ -341,13 +395,16 @@ Il vincolo `joblib>=1.4,<1.6` risolve inoltre la sovrapposizione tra
 `cloudpickle 2.2.1`, richiesto dal simulatore Braket 1.40.x, e `joblib 1.6+`,
 senza violare il requisito `joblib>=1.4` di scikit-learn.
 
+Il primo `pip install` scarica anche PyTorch, richiesto dai classificatori qunica,
+e può richiedere alcuni minuti.
+
 Haberman, Balance Scale, Ecoli e Glass richiedono una connessione al primo
 caricamento da OpenML e usano poi la cache di scikit-learn. Iris e Wine sono
 caricati dalle copie pubbliche UCI incluse direttamente in scikit-learn.
 
 ## Dataset personali
 
-La sezione **Carica un dataset personale** accetta un file alla volta e lo rende
+L'expander **Carica un dataset personale**, nella barra laterale, accetta un file alla volta e lo rende
 disponibile nello stesso catalogo dei dataset pubblici. Sono supportati CSV,
 TSV/TXT e XLSX; per Excel viene letta la prima scheda. I limiti applicativi sono
 25 MB, 50.000 righe, 500 colonne, 2-50 classi, almeno 3 campioni per classe e
@@ -367,10 +424,12 @@ memoria e dimensione lo considera sicuro.
 
 ## Guide PDF bilingui
 
-I file distribuiti in `assets/guides/` sono selezionati automaticamente dalla
-lingua dell'interfaccia. Per rigenerarli dopo una modifica sostanziale:
+I file distribuiti in `assets/guides/` sono scaricabili dalla pagina **Guida e
+teoria** e sono selezionati automaticamente dalla lingua dell'interfaccia. Per
+rigenerarli dopo una modifica sostanziale serve `reportlab`:
 
 ```bash
+python -m pip install reportlab
 python scripts/generate_user_guides.py assets/guides
 ```
 
@@ -422,13 +481,15 @@ stessa regola deterministica per i pareggi numerici.
 
 ## Complessita riportate
 
-Con `D = d**c`, `S = comb(d+c-1, c)`, `N` campioni di training, `l` classi e
-`r_G` rank numerico del Gram:
+Con `D = d**c`, `S = comb(d+c-1, c)` (`d_sym`), `N` campioni di training, `l`
+classi e `r` rank numerico del Gram `G^c` (prima del run stimato con `min(N, S)`),
+le formule seguono la versione dell'articolo usata dall'app:
 
 | Metodo | Training tempo | Training memoria | Predizione tempo | Predizione memoria |
 |---|---:|---:|---:|---:|
 | c-PGM | `O(max(N D^2, l D^3))` | `O(N D^2)` | `O(l D^2)` | `O(l D^2)` |
-| k-PGM | `O(N^3)` | `O(N^2)` | `O(r_G N)` | `O(N(d+r_G))` |
+| k-PGM | `O(d N^2 + N^3)` | `O(N^2 + N d)` | `O(N(d + r))` | `O(N(d + r))` |
+| k-PGM con feature esplicite | `O(N d S + N S^2)` | `O(N S + N d)` | `O(N(d + r))` | `O(N(d + r))` |
 | r-PGM | `O(max(N S^2, l S^3))` | `O(N S^2)` | `O(l S^2)` | `O(l S^2)` |
 
 Le stime di memoria dell'interfaccia seguono il modello del paper e assumono
@@ -437,9 +498,8 @@ che sfrutta il supporto spettrale e non memorizza una matrice densità per campi
 Per questo motivo tempo osservato, stato del modello e bound didattici non devono
 essere interpretati come la stessa quantita.
 
-Il costo per costruire il vettore kernel di un nuovo campione è `O(Nd)`; il paper
-riporta `O(r_G N)` per la successiva applicazione spettrale. L'interfaccia conserva
-la formula del paper e documenta separatamente questa operazione.
+Nella predizione della k-PGM, `O(N d)` è il costo del vettore kernel di un nuovo
+campione e `O(N r)` quello della successiva applicazione spettrale.
 
 Per il solo confronto classico, il termine comune `P_ker(sigma)/l` può essere omesso:
 aggiunge lo stesso valore a tutti gli score e non cambia la classe scelta. Per il
@@ -648,9 +708,22 @@ risorse che il server non possiede.
 
 ## Test
 
+Con le dipendenze di `requirements.txt` installate:
+
 ```bash
-python -m unittest discover -s tests -v
+python -m pip install -r requirements-dev.txt
+python -m pytest
 ```
+
+In alternativa, senza pytest:
+
+```bash
+python -m unittest discover -s tests
+```
+
+`pytest.ini` disattiva il plugin pytest registrato da `qiskit-aqt-provider`, che
+richiederebbe `pytest-httpx` e non serve ai test dell'app. Non è quindi più
+necessario `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, che resta comunque compatibile.
 
 I test verificano:
 
@@ -671,4 +744,10 @@ I test verificano:
 - tolleranza LRZ a un backend con `Target` non disponibile;
 - lettura dei risultati IBM Sampler V2 e conversione delle probabilità cloud;
 - limiti di gate, SVG nativo e worker di transpilation isolato quando Qiskit è
-  disponibile.
+  disponibile;
+- coerenza del circuito con `RcPGM.predict_proba` di qunica per diverse soglie;
+- regressione su iris con prior uniformi ed empirici;
+- scelta del backend e condizioni dell'articolo;
+- barra laterale, quattro pagine, schede dei risultati, stile del mockup e
+  traduzioni inglesi;
+- allineamento delle guide PDF alla versione e al layout dell'app.
