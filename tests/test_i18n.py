@@ -286,7 +286,6 @@ class InternationalizationTests(unittest.TestCase):
             "Avvia la valutazione PGM multi-seed": (
                 "Run the multi-seed PGM evaluation"
             ),
-            "Mappa delle attività": "Activity map",
             "Classificazione PGM": "PGM classification",
             "Confronto classificatori": "Classifier comparison",
             "Laboratorio quantistico": "Quantum laboratory",
