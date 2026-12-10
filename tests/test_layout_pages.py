@@ -132,6 +132,14 @@ class PageLayoutTests(unittest.TestCase):
         markdown = " ".join(item.value for item in self.app.main.markdown)
         self.assertIn("#### 1 · Classifica", markdown)
         self.assertIn("#### 3 · Tutte le metriche", markdown)
+        # Iris has three classes: the per-class section is shown.
+        self.assertIn("#### 4 · Recall per classe", markdown)
+        self.assertIn("confusion_model_choice", {box.key for box in self.app.main.selectbox})
+        self.app.selectbox(key="confusion_model_choice").set_value(
+            "logistic_regression"
+        ).run()
+        self.app.selectbox(key="confusion_seed_choice").set_value(1).run()
+        self.assertEqual([error.value for error in self.app.exception], [])
         comparison = self.app.session_state["multi_classifier_comparison"]
         self.assertEqual(
             [entry["key"] for entry in comparison["comparison"]["competitors"]],
@@ -142,6 +150,18 @@ class PageLayoutTests(unittest.TestCase):
         self.app.button(key="open_lab_from_comparison").click().run()
         self.assertEqual(self.app.session_state["active_page"], "laboratorio")
         self.assertIn(":green-badge[coerente con i parametri]", _badges(self.app.main))
+
+    def test_binary_dataset_has_no_per_class_section(self) -> None:
+        self.app.sidebar.selectbox(key="dataset_choice").set_value("two_moons").run()
+        self.open("confronto")
+        self.app.multiselect(key="comparison_classifier_keys").set_value(
+            ["knn"]
+        ).run()
+        self.app.button(key="run_multi_classifier_comparison").click().run()
+        self.assertEqual([error.value for error in self.app.exception], [])
+        markdown = " ".join(item.value for item in self.app.main.markdown)
+        self.assertIn("#### 3 · Tutte le metriche", markdown)
+        self.assertNotIn("#### 4 · Recall per classe", markdown)
 
     def test_pages_are_translated_in_english(self) -> None:
         self.app.sidebar.button(key="language_en").click().run()

@@ -185,6 +185,14 @@ class InternationalizationTests(unittest.TestCase):
         self.assertEqual(
             translate_text("Dimensioni e fattibilità", "en"), "Size and feasibility"
         )
+        self.assertEqual(
+            translate_text("#### 4 · Recall per classe", "en"),
+            "#### 4 · Recall by class",
+        )
+        self.assertEqual(
+            translate_text("Matrici di confusione: PGM e un classificatore", "en"),
+            "Confusion matrices: PGM and one classifier",
+        )
 
     def test_private_upload_and_guide_are_fully_translated(self) -> None:
         self.assertEqual(

@@ -82,6 +82,9 @@ class ComparisonUiTests(unittest.TestCase):
         self.assertLess(leaderboard, forest)
         self.assertLess(forest, heatmap)
         self.assertIn('key="download_multi_comparison_csv"', view)
+        per_class = view.index('render_class_level_section(comparison, entries)')
+        self.assertLess(heatmap, per_class)
+        self.assertIn('if len(comparison["classes"]) > 2:', view)
 
 
 if __name__ == "__main__":
