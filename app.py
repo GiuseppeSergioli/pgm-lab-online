@@ -1240,6 +1240,13 @@ def comparison_model_name(entry: dict) -> str:
     return translate_text(entry["name"], current_language())
 
 
+def comparison_verdict(entry: dict) -> str:
+    """Holm-corrected verdict, with a fallback for results without it."""
+
+    holm = entry.get("holm")
+    return holm["winner"] if holm else entry["paired_seed_summary"]["winner"]
+
+
 def comparison_leaderboard_frame(comparison: dict) -> pd.DataFrame:
     """Leaderboard with raw numbers, for display and for the CSV export."""
 
@@ -1260,10 +1267,22 @@ def comparison_leaderboard_frame(comparison: dict) -> pd.DataFrame:
                 "difference_pgm_minus_model": row["difference_mean"],
                 "ci95_lower": row["confidence_lower"],
                 "ci95_upper": row["confidence_upper"],
+                "p_value": row.get("p_value"),
+                "p_holm": row.get("p_adjusted"),
                 "verdict": (
                     ""
                     if row["is_pgm"]
                     else translate_text(VERDICT_LABELS[row["winner"]], language)
+                ),
+                "verdict_without_holm": (
+                    ""
+                    if row["is_pgm"]
+                    else translate_text(
+                        VERDICT_LABELS[
+                            row.get("winner_unadjusted") or row["winner"]
+                        ],
+                        language,
+                    )
                 ),
             }
         )
@@ -1521,7 +1540,7 @@ def render_multi_classifier_comparison(
         )
         return
 
-    winners = [entry["paired_seed_summary"]["winner"] for entry in competitors]
+    winners = [comparison_verdict(entry) for entry in competitors]
     st.markdown(
         localized_text(
             f"Su **{dataset_name}**, su {seed_count} seed appaiati, il PGM è "
@@ -1543,9 +1562,16 @@ def render_multi_classifier_comparison(
     with title_columns[0]:
         st.markdown("#### 1 · Classifica")
         st.caption(
-            "Ordinata per balanced accuracy media sui seed. Un verdetto "
-            "“migliore” richiede che l'intervallo di confidenza della differenza "
-            "non contenga lo zero."
+            localized_text(
+                "Ordinata per balanced accuracy media sui seed. Il verdetto usa "
+                "il test t appaiato sui seed con la correzione di Holm per i "
+                f"{len(competitors)} confronti fatti insieme: “migliore” "
+                f"richiede un p corretto sotto {1 - level / 100:.2f}.",
+                "Sorted by mean balanced accuracy over the seeds. The verdict "
+                "uses the paired t-test over the seeds with the Holm correction "
+                f"for the {len(competitors)} comparisons made together: "
+                f"“better” requires a corrected p below {1 - level / 100:.2f}.",
+            )
         )
     with title_columns[1]:
         st.download_button(
@@ -1568,6 +1594,13 @@ def render_multi_classifier_comparison(
         f"Δ PGM − classifier [{level}% CI]",
     )
     column_verdict = translate_text("Verdetto", language)
+    column_p = localized_text("p corretto (Holm)", "Corrected p (Holm)")
+
+    def format_p(value: float | None) -> str:
+        if value is None or not np.isfinite(value):
+            return ""
+        return "< 0.001" if value < 0.001 else f"{value:.3f}"
+
     display_rows = []
     for record in leaderboard.to_dict("records"):
         is_pgm = record["key"] == PGM_KEY
@@ -1585,6 +1618,7 @@ def render_multi_classifier_comparison(
                     else f"{record['difference_pgm_minus_model']:+.3f} "
                     f"[{record['ci95_lower']:+.3f}, {record['ci95_upper']:+.3f}]"
                 ),
+                column_p: "" if is_pgm else format_p(record["p_holm"]),
                 column_verdict: record["verdict"],
             }
         )
@@ -1617,13 +1651,15 @@ def render_multi_classifier_comparison(
     st.caption(
         localized_text(
             f"Ogni punto è la differenza media di balanced accuracy PGM − "
-            f"classificatore, la barra è l'intervallo di confidenza al {level}%. "
-            "A destra dello zero è migliore il PGM; una barra che attraversa lo "
-            "zero indica nessuna differenza dimostrata.",
+            f"classificatore, la barra è l'intervallo di confidenza al {level}% "
+            "del singolo confronto. A destra dello zero è migliore il PGM. Il "
+            "colore segue il verdetto corretto con Holm: con molti classificatori "
+            "una barra che non tocca lo zero può restare grigia.",
             f"Each point is the mean balanced-accuracy difference PGM − "
-            f"classifier, the bar is the {level}% confidence interval. Right of "
-            "zero the PGM is better; a bar crossing zero means no demonstrated "
-            "difference.",
+            f"classifier, the bar is the {level}% confidence interval of that "
+            "single comparison. Right of zero the PGM is better. The colour "
+            "follows the Holm-corrected verdict: with many classifiers a bar that "
+            "does not touch zero can stay grey.",
         )
     )
     forest_rows = [
@@ -1633,7 +1669,7 @@ def render_multi_classifier_comparison(
             "lower": entry["paired_seed_summary"]["confidence_lower"],
             "upper": entry["paired_seed_summary"]["confidence_upper"],
             "verdict": translate_text(
-                VERDICT_LABELS[entry["paired_seed_summary"]["winner"]], language
+                VERDICT_LABELS[comparison_verdict(entry)], language
             ),
         }
         for entry in competitors
