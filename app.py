@@ -32,7 +32,6 @@ from classifier_benchmark import (
     CLASSIFIER_SPECS,
     METRIC_LABELS,
     benchmark_raw_split,
-    classification_metrics,
     fit_standard_classifier,
     get_classifier_spec,
     paired_balanced_accuracy_bootstrap,
@@ -84,6 +83,7 @@ from i18n import (
     normalize_language,
     translate_text,
 )
+from multi_comparison import pgm_payload_metrics
 from pgm_core import MethodResult, stable_predictions, symmetric_feature_map
 from robust_evaluation import (
     evaluation_seeds,
@@ -645,7 +645,9 @@ def _fit_standard_classifier_for_app(
     )
 
 
-@st.cache_data(show_spinner=False, max_entries=64)
+# One entry per (split, classifier, seed): a multi-classifier comparison with
+# every model selected needs len(CLASSIFIER_SPECS) x seeds entries.
+@st.cache_data(show_spinner=False, max_entries=512)
 def _execute_public_standard_classifier(
     X_train_raw,
     y_train: np.ndarray,
@@ -753,14 +755,7 @@ def requested_feature_count(
 
 
 def pgm_benchmark_metrics(payload: dict) -> dict[str, float]:
-    classes = np.unique(payload["y_train"])
-    result = payload["results"][select_payload_backend(payload)]
-    return classification_metrics(
-        payload["y_test"],
-        result.predictions,
-        classes=classes,
-        scores=result.scores,
-    )
+    return pgm_payload_metrics(payload)
 
 
 def compact_comparison_result(

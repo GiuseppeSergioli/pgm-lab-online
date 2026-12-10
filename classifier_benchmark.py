@@ -571,6 +571,44 @@ def classification_metrics(
     }
 
 
+def class_level_diagnostics(
+    y_true: np.ndarray,
+    predictions: np.ndarray,
+    *,
+    classes: np.ndarray,
+) -> dict[str, Any]:
+    """Per-class recall and confusion counts on one test split.
+
+    Rows of the confusion matrix are true classes and columns are predicted
+    classes, both in the order of ``classes``. A class without test samples has
+    a NaN recall, so it is ignored by later averages instead of counting as 0.
+    """
+
+    y_array = np.asarray(y_true)
+    predicted = np.asarray(predictions)
+    if y_array.shape != predicted.shape:
+        raise ValueError("Le etichette vere e predette devono avere la stessa forma.")
+    labels = np.asarray(classes).tolist()
+    position = {label: index for index, label in enumerate(labels)}
+    confusion = np.zeros((len(labels), len(labels)), dtype=np.int64)
+    for true_label, predicted_label in zip(y_array.tolist(), predicted.tolist()):
+        if true_label in position and predicted_label in position:
+            confusion[position[true_label], position[predicted_label]] += 1
+    support = confusion.sum(axis=1)
+    recall = [
+        float(confusion[index, index] / support[index])
+        if support[index] > 0
+        else float("nan")
+        for index in range(len(labels))
+    ]
+    return {
+        "classes": labels,
+        "recall": recall,
+        "support": support.tolist(),
+        "confusion": confusion.tolist(),
+    }
+
+
 def fit_standard_classifier(
     X_train,
     y_train: np.ndarray,
