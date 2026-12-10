@@ -10,10 +10,14 @@ from classifier_benchmark import (
     fit_standard_classifier,
 )
 from experiment import run_experiment
+from robust_evaluation import paired_seed_summary
 from multi_comparison import (
     PGM_KEY,
+    apply_holm_correction,
+    holm_adjusted_p_values,
     leaderboard_rows,
     mean_class_recall,
+    paired_t_p_value,
     pgm_payload_metrics,
     run_multi_classifier_comparison,
 )
@@ -200,6 +204,92 @@ class MultiClassifierComparisonTests(unittest.TestCase):
                     split_for_seed=_split_for("iris"),
                     fit_classifier=_fit,
                 )
+
+
+class HolmCorrectionTests(unittest.TestCase):
+    def test_holm_adjustment_matches_the_step_down_definition(self) -> None:
+        np.testing.assert_allclose(
+            holm_adjusted_p_values([0.01, 0.04, 0.03, 0.005]),
+            [0.03, 0.06, 0.06, 0.02],
+        )
+        self.assertEqual(holm_adjusted_p_values([0.4]), [0.4])
+        self.assertEqual(holm_adjusted_p_values([0.6, 0.7]), [1.0, 1.0])
+
+    def test_p_value_agrees_with_the_paired_confidence_interval(self) -> None:
+        rng = np.random.default_rng(3)
+        for shift in (0.0, 0.005, 0.01, 0.02, 0.05):
+            pgm = 0.9 + rng.normal(0.0, 0.02, size=10)
+            competitor = pgm - shift + rng.normal(0.0, 0.015, size=10)
+            summary = paired_seed_summary(
+                [{"balanced_accuracy": value} for value in pgm],
+                [{"balanced_accuracy": value} for value in competitor],
+            )
+            excludes_zero = summary["winner"] != "tie"
+            with self.subTest(shift=shift):
+                self.assertEqual(
+                    paired_t_p_value(pgm, competitor) < 0.05, excludes_zero
+                )
+
+    def test_constant_differences_have_degenerate_p_values(self) -> None:
+        self.assertEqual(paired_t_p_value([0.9, 0.8], [0.9, 0.8]), 1.0)
+        self.assertEqual(paired_t_p_value([0.9, 0.8], [0.8, 0.7]), 0.0)
+
+    @staticmethod
+    def _entry(key: str, values: list[float], pgm: list[float]) -> dict:
+        summary = paired_seed_summary(
+            [{"balanced_accuracy": value} for value in pgm],
+            [{"balanced_accuracy": value} for value in values],
+        )
+        return {
+            "key": key,
+            "name": key,
+            "balanced_accuracy_by_seed": values,
+            "paired_seed_summary": summary,
+            "metric_summary": {
+                "balanced_accuracy": {
+                    "mean": float(np.mean(values)),
+                    "std": float(np.std(values, ddof=1)),
+                    "count": len(values),
+                }
+            },
+        }
+
+    def test_many_comparisons_can_turn_a_single_win_into_a_tie(self) -> None:
+        pgm = [0.90, 0.92, 0.88, 0.91, 0.89, 0.93, 0.90, 0.87, 0.92, 0.91]
+        # Borderline: the single 95% interval just excludes zero.
+        borderline = [value - 0.01 + noise for value, noise in zip(
+            pgm, [0.012, -0.01, 0.008, -0.004, 0.011, -0.012, 0.0, 0.009, -0.008, 0.002]
+        )]
+        unrelated = [value + noise for value, noise in zip(
+            pgm, [0.02, -0.02, 0.01, -0.01, 0.015, -0.015, 0.005, -0.005, 0.0, 0.0]
+        )]
+        single = [self._entry("borderline", borderline, pgm)]
+        self.assertEqual(single[0]["paired_seed_summary"]["winner"], "pgm")
+        apply_holm_correction({"balanced_accuracy_by_seed": pgm}, single, alpha=0.05)
+        self.assertEqual(single[0]["holm"]["winner"], "pgm")
+        self.assertAlmostEqual(
+            single[0]["holm"]["p_adjusted"], single[0]["holm"]["p_value"]
+        )
+
+        many = [self._entry("borderline", borderline, pgm)] + [
+            self._entry(f"other{index}", unrelated, pgm) for index in range(5)
+        ]
+        apply_holm_correction({"balanced_accuracy_by_seed": pgm}, many, alpha=0.05)
+        self.assertEqual(many[0]["holm"]["winner"], "tie")
+        self.assertGreater(many[0]["holm"]["p_adjusted"], many[0]["holm"]["p_value"])
+
+        rows = leaderboard_rows(
+            {
+                "name": "PGM",
+                "metric_summary": {
+                    "balanced_accuracy": {"mean": float(np.mean(pgm)), "std": 0.02}
+                },
+            },
+            many,
+        )
+        row = next(item for item in rows if item["key"] == "borderline")
+        self.assertEqual(row["winner"], "tie")
+        self.assertEqual(row["winner_unadjusted"], "pgm")
 
 
 class LeaderboardTests(unittest.TestCase):

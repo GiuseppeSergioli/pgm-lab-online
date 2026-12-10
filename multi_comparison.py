@@ -13,6 +13,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
+from scipy.stats import t as student_t
 
 from classifier_benchmark import (
     class_level_diagnostics,
@@ -49,6 +50,84 @@ def pgm_payload_metrics(payload: Mapping[str, Any]) -> dict[str, float]:
         classes=np.unique(payload["y_train"]),
         scores=result.scores,
     )
+
+
+def paired_t_p_value(
+    pgm_values: Sequence[float],
+    competitor_values: Sequence[float],
+) -> float:
+    """Two-sided p-value of the paired Student-t test on seed differences.
+
+    It uses the same statistic as the confidence interval of
+    ``paired_seed_summary``: the p-value is below 1 − confidence level exactly
+    when that interval excludes zero.
+    """
+
+    pgm = np.asarray(pgm_values, dtype=np.float64)
+    competitor = np.asarray(competitor_values, dtype=np.float64)
+    keep = np.isfinite(pgm) & np.isfinite(competitor)
+    differences = pgm[keep] - competitor[keep]
+    if differences.size < 2:
+        raise ValueError("Il test appaiato richiede almeno due seed.")
+    mean = float(np.mean(differences))
+    deviation = float(np.std(differences, ddof=1))
+    tolerance = 1e-12
+    if deviation <= tolerance:
+        # Identical differences on every seed (up to rounding): no spread.
+        return 1.0 if abs(mean) <= tolerance else 0.0
+    statistic = mean / (deviation / np.sqrt(differences.size))
+    return float(2.0 * student_t.sf(abs(statistic), df=differences.size - 1))
+
+
+def holm_adjusted_p_values(p_values: Sequence[float]) -> list[float]:
+    """Holm step-down adjustment, returned in the input order.
+
+    Controls the family-wise error rate over all the comparisons with the PGM
+    made in one run, without assumptions on their dependence.
+    """
+
+    values = np.asarray(p_values, dtype=np.float64)
+    count = values.size
+    order = np.argsort(values, kind="stable")
+    adjusted = np.empty(count, dtype=np.float64)
+    running = 0.0
+    for position, index in enumerate(order):
+        running = max(running, min(1.0, (count - position) * values[index]))
+        adjusted[index] = running
+    return adjusted.tolist()
+
+
+def apply_holm_correction(
+    pgm_entry: Mapping[str, Any],
+    competitors: Sequence[dict[str, Any]],
+    *,
+    alpha: float,
+) -> None:
+    """Add a ``holm`` verdict to every competitor, in place."""
+
+    p_values = [
+        paired_t_p_value(
+            pgm_entry["balanced_accuracy_by_seed"],
+            entry["balanced_accuracy_by_seed"],
+        )
+        for entry in competitors
+    ]
+    for entry, p_value, adjusted in zip(
+        competitors, p_values, holm_adjusted_p_values(p_values)
+    ):
+        difference = float(entry["paired_seed_summary"]["difference_mean"])
+        if adjusted < alpha and difference > 0.0:
+            winner = "pgm"
+        elif adjusted < alpha and difference < 0.0:
+            winner = "competitor"
+        else:
+            winner = "tie"
+        entry["holm"] = {
+            "p_value": float(p_value),
+            "p_adjusted": float(adjusted),
+            "alpha": float(alpha),
+            "winner": winner,
+        }
 
 
 def mean_class_recall(diagnostics: Sequence[Mapping[str, Any]]) -> list[float]:
@@ -196,6 +275,10 @@ def run_multi_classifier_comparison(
         )
     if progress is not None:
         progress(total_fits, total_fits, "")
+    if competitors:
+        apply_holm_correction(
+            pgm_entry, competitors, alpha=1.0 - float(confidence_level)
+        )
 
     return {
         "seeds": tuple(seeds),
@@ -215,7 +298,8 @@ def leaderboard_rows(
 ) -> list[dict[str, Any]]:
     """One row per model, best mean balanced accuracy first.
 
-    ``difference`` is PGM − classifier, the convention of the existing
+    ``winner`` is the Holm-corrected verdict; ``winner_unadjusted`` keeps the
+    verdict of the single confidence interval. ``difference`` is PGM − classifier, the convention of the existing
     single-classifier comparison: a positive value favours the PGM.
     """
 
@@ -230,12 +314,16 @@ def leaderboard_rows(
             "difference_mean": None,
             "confidence_lower": None,
             "confidence_upper": None,
+            "p_value": None,
+            "p_adjusted": None,
             "winner": None,
+            "winner_unadjusted": None,
         }
     ]
     for entry in competitors:
         balanced = entry["metric_summary"]["balanced_accuracy"]
         paired = entry["paired_seed_summary"]
+        holm = entry.get("holm")
         rows.append(
             {
                 "key": entry["key"],
@@ -246,7 +334,11 @@ def leaderboard_rows(
                 "difference_mean": float(paired["difference_mean"]),
                 "confidence_lower": float(paired["confidence_lower"]),
                 "confidence_upper": float(paired["confidence_upper"]),
-                "winner": paired["winner"],
+                "p_value": holm["p_value"] if holm else None,
+                "p_adjusted": holm["p_adjusted"] if holm else None,
+                # The verdict is the Holm-corrected one when available.
+                "winner": holm["winner"] if holm else paired["winner"],
+                "winner_unadjusted": paired["winner"],
             }
         )
     rows.sort(

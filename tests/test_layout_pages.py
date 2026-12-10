@@ -132,6 +132,14 @@ class PageLayoutTests(unittest.TestCase):
         markdown = " ".join(item.value for item in self.app.main.markdown)
         self.assertIn("#### 1 · Classifica", markdown)
         self.assertIn("#### 3 · Tutte le metriche", markdown)
+        captions = " ".join(item.value for item in self.app.main.caption)
+        self.assertIn("correzione di Holm per i 2 confronti", captions)
+        leaderboard = self.app.session_state["multi_classifier_comparison"][
+            "comparison"
+        ]["leaderboard"]
+        for row in leaderboard:
+            if not row["is_pgm"]:
+                self.assertGreaterEqual(row["p_adjusted"], row["p_value"])
         # Iris has three classes: the per-class section is shown.
         self.assertIn("#### 4 · Recall per classe", markdown)
         self.assertIn("confusion_model_choice", {box.key for box in self.app.main.selectbox})
