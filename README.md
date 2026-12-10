@@ -33,10 +33,13 @@ I tre classificatori sono quelli del pacchetto **qunica** (`qunica/classifiers`)
 - **Classificazione PGM.** Box **Dimensioni e fattibilità**, pulsante **Esegui la
   valutazione multi-seed** e risultati in quattro schede: *Riepilogo multi-seed*,
   *Encoding e rescaling*, *Classificazione test*, *Equivalenza e diagnostica*.
-- **Confronto classificatori.** Confronto con un classificatore standard sul
-  dataset selezionato, oppure **full comparison** su tutti i dataset binari del
-  catalogo, che ignora il dataset scelto nella barra laterale. Il confronto sul
-  dataset selezionato salva anche il run PGM, che diventa il run corrente del
+- **Confronto classificatori.** Confronto del PGM con uno o più dei 17
+  classificatori standard (6 preselezionati, pulsanti *Seleziona tutti* e
+  *Ripristina la selezione predefinita*) sul dataset scelto nella barra laterale.
+  I risultati sono una classifica per balanced accuracy con verdetti e CSV, un
+  forest plot delle differenze, una heatmap classificatori × metriche e, per i
+  dataset con più di due classi, il recall per classe e le matrici di confusione.
+  Il confronto salva anche il run PGM, che diventa il run corrente del
   laboratorio.
 - **Laboratorio quantistico.** Una riga di stato indica il run in uso e se i
   parametri sono cambiati. Seguono circuito logico, classificazione test dal
@@ -70,6 +73,18 @@ stile segue il mockup approvato: font Hanken Grotesk e accenti nel viola
 - **Nuova interfaccia.** Barra laterale con i parametri, quattro pagine, schede
   dei risultati e stile del mockup (vedi *Interfaccia*). Le guide PDF sono state
   rigenerate con il nuovo layout.
+- **Confronto con più classificatori.** `multi_comparison.py` valuta il PGM una
+  volta sola e addestra ogni classificatore scelto sugli stessi split e seed, con
+  tuning a 3 fold sul solo training; ogni coppia (split, classificatore) resta in
+  cache. Il verdetto per ciascun classificatore usa il test t appaiato sulla
+  balanced accuracy dei seed (la stessa statistica dell'intervallo al 95%) con la
+  **correzione di Holm** per i confronti fatti insieme; la classifica riporta
+  anche il p corretto. Per i dataset multiclasse la pagina aggiunge il recall
+  medio per classe, una frase che indica la classe dove il PGM perde più terreno
+  e le matrici di confusione affiancate per un seed a scelta.
+- **Full comparison rimosso.** Il confronto su tutti i dataset binari del
+  catalogo con un solo classificatore è stato tolto: ogni dataset binario può
+  essere scelto nella barra laterale e confrontato con più classificatori insieme.
 
 ## Novità della versione 5.5.0
 
@@ -187,7 +202,9 @@ delle feature introdotte nella 5.2.0.
 
 Le sezioni successive costituiscono il changelog storico; quando descrivono una
 modalità automatica quantum-ready precedente, tale comportamento è sostituito
-dalle regole della versione 5.5.0.
+dalle regole della versione 5.5.0. Le parti sul full comparison e sul confronto
+con un solo classificatore sono superate dal confronto con più classificatori
+descritto in *Aggiornamenti di dicembre 2026*.
 
 ## Correzione della versione 5.1.1
 
@@ -419,8 +436,8 @@ statistiche apprese esclusivamente sul training set di ciascuno split.
 Il file, il parsing, i risultati PGM, i benchmark e il circuito derivato non
 vengono inseriti nelle cache condivise di Streamlit. Restano nella sessione
 corrente; il pulsante di rimozione elimina il dataset e i risultati collegati. Un
-dataset personale binario partecipa anche al full comparison, se il preflight di
-memoria e dimensione lo considera sicuro.
+dataset personale si confronta con più classificatori standard dalla pagina
+**Confronto classificatori**, come i dataset del catalogo.
 
 ## Guide PDF bilingui
 

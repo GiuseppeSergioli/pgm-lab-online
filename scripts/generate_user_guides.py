@@ -31,7 +31,7 @@ from reportlab.platypus import (
 
 
 APP_VERSION = "5.5.0"
-GUIDE_RELEASE_DATE = "2026-12-03"
+GUIDE_RELEASE_DATE = "2026-12-10"
 APP_URL = "https://pgm-lab-sergioli.streamlit.app/"
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN_X = 17 * mm
@@ -222,19 +222,19 @@ TEXTS: dict[str, GuideText] = {
             ),
             "comparison_title": "5. Confronto con altri classificatori",
             "comparison_intro": (
-                "Nella pagina Confronto classificatori scegli il tipo di confronto e il "
-                "concorrente. Dataset selezionato usa il dataset della barra laterale e "
-                "salva anche il run PGM, che diventa il run del laboratorio. Full "
-                "comparison usa tutti i dataset binari del catalogo e ignora il dataset "
-                "scelto. I modelli usano gli stessi seed e gli stessi split esterni."
+                "Nella pagina Confronto classificatori scegli uno o più dei 17 "
+                "classificatori standard (6 sono preselezionati) e premi Avvia confronto. "
+                "Il confronto usa il dataset della barra laterale, calcola il PGM una "
+                "volta sola e salva il run, che diventa il run del laboratorio. Tutti i "
+                "modelli usano gli stessi seed e gli stessi split esterni."
             ),
             "comparison_points": [
-                "Il tuning del concorrente avviene soltanto sul training set.",
-                "La differenza di balanced accuracy è appaiata seed per seed.",
-                "Verde: PGM confermata; rosso: concorrente confermato.",
-                "Giallo: direzione visibile ma intervallo al 95% include zero.",
-                "Grigio: uguaglianza numerica esatta su tutti i seed.",
-                "Dopo il confronto sul dataset selezionato puoi aprire subito il laboratorio.",
+                "Il tuning di ogni classificatore avviene soltanto sul training set.",
+                "Classifica: balanced accuracy media, differenza PGM − classificatore con IC 95%, p corretto e verdetto; esportabile in CSV.",
+                "Il verdetto usa il test t appaiato sui seed con la correzione di Holm per tutti i confronti fatti insieme.",
+                "Viola: PGM migliore; arancio: classico migliore; grigio: non distinguibile.",
+                "Forest plot delle differenze e heatmap classificatori × metriche.",
+                "Con più di due classi: recall per classe e matrici di confusione affiancate.",
             ],
             "circuit_title": "6. Circuito quantistico e ottimizzazione certificata",
             "circuit_intro": (
@@ -304,7 +304,8 @@ TEXTS: dict[str, GuideText] = {
             "final_note": (
                 "Per una prova controllata inizia con Iris, c=2 e 3 seed; passa poi a 10 "
                 "seed. Con un file personale, verifica prima la distribuzione delle classi "
-                "e una singola esecuzione, poi passa al full comparison o all'hardware remoto."
+                "e una singola esecuzione, poi passa al confronto con più classificatori o "
+                "all'hardware remoto."
             ),
             "footer": "PGM Lab - Guida italiana",
         },
@@ -440,19 +441,19 @@ TEXTS: dict[str, GuideText] = {
             ),
             "comparison_title": "5. Comparison with other classifiers",
             "comparison_intro": (
-                "On the Classifier comparison page, choose the comparison type and the "
-                "competitor. Selected dataset uses the sidebar dataset and also stores the "
-                "PGM run, which becomes the laboratory run. Full comparison uses every "
-                "binary dataset in the catalogue and ignores the selected dataset. The "
-                "models use the same seeds and outer splits."
+                "On the Classifier comparison page, choose one or more of the 17 standard "
+                "classifiers (6 are preselected) and press Run comparison. The comparison "
+                "uses the sidebar dataset, computes the PGM once and stores the run, which "
+                "becomes the laboratory run. All models use the same seeds and outer "
+                "splits."
             ),
             "comparison_points": [
-                "Competitor tuning uses training data only.",
-                "Balanced-accuracy differences are paired seed by seed.",
-                "Green: confirmed PGM win; red: confirmed competitor win.",
-                "Yellow: visible direction, but the 95% interval includes zero.",
-                "Gray: exact numerical equality on every seed.",
-                "After a selected-dataset comparison you can open the laboratory directly.",
+                "Every classifier is tuned on training data only.",
+                "Leaderboard: mean balanced accuracy, PGM − classifier difference with 95% CI, corrected p and verdict; exportable as CSV.",
+                "The verdict uses the paired t-test over the seeds with the Holm correction for all the comparisons made together.",
+                "Purple: PGM better; orange: classical better; grey: not distinguishable.",
+                "Forest plot of the differences and classifiers × metrics heatmap.",
+                "With more than two classes: recall by class and side-by-side confusion matrices.",
             ],
             "circuit_title": "6. Quantum circuit and certified optimization",
             "circuit_intro": (
@@ -522,7 +523,7 @@ TEXTS: dict[str, GuideText] = {
             "final_note": (
                 "For a controlled first run, use Iris, c=2, and 3 seeds, then move to 10 "
                 "seeds. With a private file, first inspect class distribution and one run; "
-                "only then move to the full comparison or remote hardware."
+                "only then move to the multi-classifier comparison or remote hardware."
             ),
             "footer": "PGM Lab - English user guide",
         },
@@ -734,7 +735,7 @@ def ui_map_drawing(language: str) -> Drawing:
     if language == "it":
         pages = [
             ("Classificazione PGM", "Fattibilità, valutazione multi-seed e quattro schede di risultati"),
-            ("Confronto classificatori", "Dataset selezionato o full comparison sui dataset binari"),
+            ("Confronto classificatori", "PGM contro più classificatori: classifica, forest plot, heatmap"),
             ("Laboratorio quantistico", "Circuito, validazione, optimizer, simulatori, QPU ed export"),
             ("Guida e teoria", "Equivalenza delle formulazioni, complessità e guida PDF"),
         ]
@@ -747,7 +748,7 @@ def ui_map_drawing(language: str) -> Drawing:
     else:
         pages = [
             ("PGM classification", "Feasibility, multi-seed evaluation, and four result tabs"),
-            ("Classifier comparison", "Selected dataset or full comparison on binary datasets"),
+            ("Classifier comparison", "PGM against several classifiers: leaderboard, forest plot, heatmap"),
             ("Quantum laboratory", "Circuit, validation, optimizer, simulators, QPUs, and export"),
             ("Guide and theory", "Equivalence of the formulations, complexity, and PDF guide"),
         ]
@@ -896,21 +897,21 @@ def comparison_drawing(language: str) -> Drawing:
     d.add(Line(axis_x0, axis_y, axis_x1, axis_y, strokeColor=GRID, strokeWidth=2))
     zero_x = (axis_x0 + axis_x1) / 2
     d.add(Line(zero_x, 32, zero_x, 113, strokeColor=NAVY, strokeWidth=1.2))
-    _label(d, axis_x0, 18, "concorrente" if language == "it" else "competitor", 7, RED, True)
-    _label(d, axis_x1 - 28, 18, "PGM", 7, GREEN, True)
+    _label(d, axis_x0, 18, "classificatore" if language == "it" else "classifier", 7, AMBER, True)
+    _label(d, axis_x1 - 28, 18, "PGM", 7, PURPLE, True)
     examples = [
-        ("A", zero_x + 82, 44, 108, GREEN),
-        ("B", zero_x - 64, 43, 92, RED),
-        ("C", zero_x + 20, 90, 65, AMBER),
+        ("A", zero_x + 82, 44, 108, PURPLE),
+        ("B", zero_x - 64, 43, 92, AMBER),
+        ("C", zero_x + 20, 90, 65, MUTED),
     ]
     for name, point_x, half_width, y, color in examples:
         _label(d, 17, y - 3, name, 8, NAVY, True)
         d.add(Line(point_x - half_width, y, point_x + half_width, y, strokeColor=color, strokeWidth=4))
         d.add(Circle(point_x, y, 5, fillColor=color, strokeColor=WHITE, strokeWidth=1))
     note = (
-        "Il segmento e l'intervallo al 95%; il punto e la differenza media."
+        "Punto: differenza media PGM - classificatore; segmento: IC al 95%; colore: verdetto Holm."
         if language == "it"
-        else "The segment is the 95% interval; the point is the mean difference."
+        else "Point: mean PGM - classifier difference; segment: 95% CI; colour: Holm verdict."
     )
     _label(d, 84, 3, note, 7.2, MUTED)
     return d
@@ -1151,15 +1152,17 @@ def build_story(guide: GuideText) -> list:
             Spacer(1, 8),
             callout(
                 (
-                    "Il giallo non significa pareggio: mostra un vantaggio medio la cui "
-                    "incertezza non permette ancora una conclusione al 95%."
+                    "Grigio non significa pareggio: la differenza media non è "
+                    "dimostrata. Con molti classificatori la correzione di Holm è più "
+                    "severa, quindi un segmento che non tocca lo zero può restare grigio."
                     if guide.language_code == "it"
-                    else "Yellow does not mean a tie: it shows a mean advantage whose "
-                    "uncertainty does not yet support a 95% conclusion."
+                    else "Grey does not mean a tie: the mean difference is not "
+                    "demonstrated. With many classifiers the Holm correction is "
+                    "stricter, so a segment that does not touch zero can stay grey."
                 ),
                 st,
-                background=PALE_AMBER,
-                border=AMBER,
+                background=PALE_GRAY,
+                border=MUTED,
             ),
             PageBreak(),
             P(str(s["circuit_title"]), st["h1"]),
