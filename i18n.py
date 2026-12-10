@@ -293,6 +293,21 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     ),
     "Ripristina la selezione predefinita": "Restore the default selection",
     "Dimensioni e fattibilità": "Size and feasibility",
+    "#### 4 · Recall per classe": "#### 4 · Recall by class",
+    "Quota di esempi di ogni classe riconosciuti correttamente, media sui seed. La scala è la stessa per tutte le celle; la media delle recall di una riga è la sua balanced accuracy.": (
+        "Share of the examples of each class recognised correctly, mean over "
+        "the seeds. The scale is the same for every cell; the mean of the "
+        "recalls in a row is its balanced accuracy."
+    ),
+    "Matrici di confusione: PGM e un classificatore": (
+        "Confusion matrices: PGM and one classifier"
+    ),
+    "Classificatore da affiancare al PGM": "Classifier shown next to the PGM",
+    "Conteggi sul test set del seed scelto. Righe: classe reale; colonne: classe predetta. Viola: classificazioni corrette; arancio: errori.": (
+        "Counts on the test set of the chosen seed. Rows: actual class; "
+        "columns: predicted class. Purple: correct classifications; orange: "
+        "errors."
+    ),
     "Avvia confronto": "Run comparison",
     "PGM migliore": "PGM better",
     "Non distinguibile": "Not distinguishable",

@@ -1270,6 +1270,231 @@ def comparison_leaderboard_frame(comparison: dict) -> pd.DataFrame:
     return pd.DataFrame(records)
 
 
+def class_recall_reading(comparison: dict) -> str:
+    """One sentence on the class where the PGM trails the best classifier most."""
+
+    classes = [translate_text(str(label), current_language()) for label in comparison["classes"]]
+    pgm_recall = comparison["pgm"]["class_recall"]
+    worst_gap = None
+    for index, class_name in enumerate(classes):
+        candidates = [
+            (entry["class_recall"][index], comparison_model_name(entry))
+            for entry in comparison["competitors"]
+            if np.isfinite(entry["class_recall"][index])
+        ]
+        if not candidates or not np.isfinite(pgm_recall[index]):
+            continue
+        best_value, best_name = max(candidates)
+        gap = pgm_recall[index] - best_value
+        if worst_gap is None or gap < worst_gap[0]:
+            worst_gap = (gap, class_name, pgm_recall[index], best_value, best_name)
+    if worst_gap is None or worst_gap[0] >= -0.02:
+        return localized_text(
+            "Su nessuna classe il PGM resta indietro di oltre 2 punti di recall "
+            "rispetto al miglior classificatore di quella classe.",
+            "On no class does the PGM trail the best classifier for that class "
+            "by more than 2 recall points.",
+        )
+    _, class_name, pgm_value, best_value, best_name = worst_gap
+    return localized_text(
+        f"Il PGM perde più terreno sulla classe **{class_name}**: recall "
+        f"{pgm_value:.2f} contro {best_value:.2f} di {best_name}, il migliore su "
+        "quella classe.",
+        f"The PGM loses most ground on class **{class_name}**: recall "
+        f"{pgm_value:.2f} against {best_value:.2f} for {best_name}, the best on "
+        "that class.",
+    )
+
+
+def confusion_display_frame(matrix: list[list[int]], classes: list[str]) -> pd.DataFrame:
+    """Rows are actual classes and columns predicted classes."""
+
+    return pd.DataFrame(matrix, index=list(classes), columns=list(classes))
+
+
+def style_confusion_frame(frame: pd.DataFrame):
+    def cell_styles(data: pd.DataFrame) -> pd.DataFrame:
+        styles = pd.DataFrame("", index=data.index, columns=data.columns)
+        for row in range(data.shape[0]):
+            for column in range(data.shape[1]):
+                if row == column:
+                    styles.iat[row, column] = (
+                        "background-color: #5A32A3; color: #FFFFFF; font-weight: 600"
+                    )
+                elif data.iat[row, column] > 0:
+                    styles.iat[row, column] = (
+                        "background-color: #FDE3CF; color: #8A3B00; font-weight: 600"
+                    )
+        return styles
+
+    return frame.style.apply(cell_styles, axis=None)
+
+
+def render_class_level_section(comparison: dict, entries: list[dict]) -> None:
+    """Section shown only for datasets with more than two classes."""
+
+    language = current_language()
+    classes = [translate_text(str(label), language) for label in comparison["classes"]]
+    mean_label = localized_text("Media (= BA)", "Mean (= BA)")
+    st.markdown("#### 4 · Recall per classe")
+    st.caption(
+        "Quota di esempi di ogni classe riconosciuti correttamente, media sui "
+        "seed. La scala è la stessa per tutte le celle; la media delle recall di "
+        "una riga è la sua balanced accuracy."
+    )
+    values = [
+        value
+        for entry in entries
+        for value in entry["class_recall"]
+        if np.isfinite(value)
+    ]
+    low = max(0.0, np.floor(20 * min(values)) / 20) if values else 0.0
+    if low >= 1.0:
+        low = 0.95
+    recall_rows = []
+    for entry in entries:
+        recalls = list(entry["class_recall"])
+        finite = [value for value in recalls if np.isfinite(value)]
+        mean_value = float(np.mean(finite)) if finite else float("nan")
+        for class_name, value in [*zip(classes, recalls), (mean_label, mean_value)]:
+            finite_value = bool(np.isfinite(value))
+            recall_rows.append(
+                {
+                    "model": comparison_model_name(entry),
+                    "class": class_name,
+                    "value": float(value) if finite_value else None,
+                    "label": f"{value:.2f}" if finite_value else "—",
+                    # White text only on the darkest part of the scale.
+                    "dark": bool(
+                        finite_value and value >= 1.0 - 0.2 * (1.0 - low)
+                    ),
+                }
+            )
+    recall_y = {
+        "field": "model",
+        "type": "nominal",
+        "sort": [comparison_model_name(entry) for entry in entries],
+        "title": None,
+        "axis": {"labelLimit": 260, "labelFontSize": 13},
+    }
+    recall_x = {
+        "field": "class",
+        "type": "nominal",
+        "sort": [*classes, mean_label],
+        "title": None,
+        "axis": {
+            "orient": "top",
+            "labelAngle": 0,
+            "labelLimit": 140,
+            "labelOverlap": False,
+            "labelFontSize": 12,
+        },
+    }
+    recall_height = 40 * len(entries)
+    st.vega_lite_chart(
+        pd.DataFrame(recall_rows),
+        {
+            "height": recall_height,
+            "layer": [
+                {
+                    "mark": {"type": "rect", "cornerRadius": 3},
+                    "encoding": {
+                        "x": recall_x,
+                        "y": recall_y,
+                        "color": {
+                            "field": "value",
+                            "type": "quantitative",
+                            "scale": {
+                                "domain": [low, (low + 1.0) / 2.0, 1.0],
+                                "range": ["#FDE3CF", "#F4F0FB", "#5A32A3"],
+                                "clamp": True,
+                            },
+                            "legend": {
+                                "orient": "bottom",
+                                "title": "Recall",
+                                "gradientLength": 180,
+                            },
+                        },
+                        "tooltip": [
+                            {
+                                "field": "model",
+                                "title": translate_text("Classificatore", language),
+                            },
+                            {
+                                "field": "class",
+                                "title": localized_text("Classe", "Class"),
+                            },
+                            {"field": "label", "title": "Recall"},
+                        ],
+                    },
+                },
+                {
+                    "mark": {"type": "text", "fontSize": 13},
+                    "encoding": {
+                        "x": recall_x,
+                        "y": recall_y,
+                        "text": {"field": "label"},
+                        "color": {
+                            "condition": {
+                                "test": "datum.dark",
+                                "value": "#FFFFFF",
+                            },
+                            "value": "#1B2738",
+                        },
+                    },
+                },
+            ],
+        },
+        width="stretch",
+        height=recall_height + 110,
+    )
+    st.markdown(class_recall_reading(comparison))
+
+    competitors = comparison["competitors"]
+    rank = {row["key"]: row["rank"] for row in comparison["leaderboard"]}
+    ordered = sorted(competitors, key=lambda entry: rank[entry["key"]])
+    with st.expander("Matrici di confusione: PGM e un classificatore", expanded=False):
+        choice_columns = st.columns(2)
+        with choice_columns[0]:
+            seed_index = st.selectbox(
+                "Seed",
+                options=list(range(len(comparison["seeds"]))),
+                format_func=lambda index: str(comparison["seeds"][index]),
+                key="confusion_seed_choice",
+            )
+        with choice_columns[1]:
+            model_key = st.selectbox(
+                "Classificatore da affiancare al PGM",
+                options=[entry["key"] for entry in ordered],
+                format_func=lambda key: comparison_model_name(
+                    next(entry for entry in ordered if entry["key"] == key)
+                ),
+                key="confusion_model_choice",
+            )
+        if seed_index is None or seed_index >= len(comparison["seeds"]):
+            seed_index = 0
+        chosen = next(
+            (entry for entry in ordered if entry["key"] == model_key), ordered[0]
+        )
+        matrix_columns = st.columns(2)
+        for column, entry in zip(matrix_columns, (comparison["pgm"], chosen)):
+            with column:
+                st.markdown(f"**{comparison_model_name(entry)}**")
+                st.dataframe(
+                    style_confusion_frame(
+                        confusion_display_frame(
+                            entry["confusion_by_seed"][seed_index], classes
+                        )
+                    ),
+                    width="stretch",
+                )
+        st.caption(
+            "Conteggi sul test set del seed scelto. Righe: classe reale; "
+            "colonne: classe predetta. Viola: classificazioni corrette; "
+            "arancio: errori."
+        )
+
+
 def render_multi_classifier_comparison(
     comparison: dict,
     *,
@@ -1631,6 +1856,9 @@ def render_multi_classifier_comparison(
         width="stretch",
         height=heat_height + 40,
     )
+
+    if len(comparison["classes"]) > 2:
+        render_class_level_section(comparison, entries)
 
     with st.expander("Dettagli per seed e tuning", expanded=False):
         seed_frame = pd.DataFrame(
