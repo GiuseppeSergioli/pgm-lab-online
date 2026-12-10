@@ -48,6 +48,14 @@ class UserGuideTests(unittest.TestCase):
         for outdated in ("sezione 3", "sezione 4", "Section 3", "Section 4", "bandiere"):
             self.assertNotIn(outdated, generator)
 
+    def test_guides_describe_the_multi_classifier_comparison(self) -> None:
+        generator = (PROJECT_ROOT / "scripts" / "generate_user_guides.py").read_text(
+            encoding="utf-8"
+        )
+        for text in ("Avvia confronto", "Run comparison", "Holm", "recall per classe", "recall by class"):
+            self.assertIn(text, generator)
+        self.assertNotIn("full comparison", generator.lower())
+
     def test_app_selects_the_guide_from_the_active_language(self) -> None:
         source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
 
