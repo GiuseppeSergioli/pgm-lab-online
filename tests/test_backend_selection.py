@@ -140,7 +140,7 @@ class SingleRuleTests(unittest.TestCase):
         experiment = (PROJECT_ROOT / "experiment.py").read_text(encoding="utf-8")
         self.assertNotIn("symmetric_dimension < n_train_estimate", app)
         self.assertNotIn("full_symmetric_dimension < full_train_estimate", app)
-        self.assertGreaterEqual(app.count("select_backend("), 2)
+        self.assertGreaterEqual(app.count("select_backend("), 1)
         self.assertIn("select_backend(", core)
         self.assertIn("select_backend(", experiment)
         self.assertNotIn("use_reduced = (", core)

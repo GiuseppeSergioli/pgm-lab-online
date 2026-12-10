@@ -164,20 +164,26 @@ class InternationalizationTests(unittest.TestCase):
             "Tree ensemble with balanced weights and robust aggregation.",
         )
 
-    def test_quantitative_full_comparison_labels_are_translated(self) -> None:
+    def test_multi_classifier_comparison_labels_are_translated(self) -> None:
+        self.assertEqual(translate_text("PGM migliore", "en"), "PGM better")
         self.assertEqual(
-            translate_text("Non conclusivo", "en"), "Inconclusive"
+            translate_text("Non distinguibile", "en"), "Not distinguishable"
         )
         self.assertEqual(
-            translate_text("Pareggio esatto", "en"), "Exact tie"
+            translate_text("Classico migliore", "en"), "Classical better"
         )
         self.assertEqual(
-            translate_text("Vittoria Random Forest confermata", "en"),
-            "Confirmed Random Forest win",
+            translate_text("#### 1 · Classifica", "en"), "#### 1 · Leaderboard"
         )
         self.assertEqual(
-            translate_text("Esito statistico", "en"),
-            "Statistical outcome",
+            translate_text(
+                "Classificatori standard da confrontare con il PGM", "en"
+            ),
+            "Standard classifiers to compare with the PGM",
+        )
+        self.assertEqual(translate_text("Avvia confronto", "en"), "Run comparison")
+        self.assertEqual(
+            translate_text("Dimensioni e fattibilità", "en"), "Size and feasibility"
         )
 
     def test_private_upload_and_guide_are_fully_translated(self) -> None:

@@ -120,11 +120,7 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Il laboratorio quantistico riporta la classificazione dello stesso split ottenuta dalle probabilità del circuito.": (
         "The quantum laboratory reports the classification of the same split obtained from the circuit probabilities."
     ),
-    "Tipo di confronto": "Comparison type",
     "Dataset selezionato": "Selected dataset",
-    "Il full comparison usa tutti i dataset binari del catalogo: il dataset scelto nella barra laterale non viene usato.": (
-        "The full comparison uses every binary dataset in the catalogue: the dataset chosen in the sidebar is not used."
-    ),
     "Il circuito di questo run è pronto → Apri nel laboratorio quantistico": (
         "The circuit of this run is ready → Open in the quantum laboratory"
     ),
@@ -256,13 +252,6 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "I risultati compariranno qui dopo aver premuto il pulsante di valutazione multi-seed immediatamente sopra.": (
         "Results will appear here after you press the multi-seed evaluation button immediately above."
     ),
-    "Classificatore standard": "Standard classifier",
-    "Confronta sul dataset selezionato": (
-        "Compare on the selected dataset"
-    ),
-    "Full comparison sui dataset binari": (
-        "Full comparison on binary datasets"
-    ),
     "Varianza PCA conservata": "PCA variance retained",
     "100% (nessuna PCA)": "100% (no PCA)",
     "Campioni test": "Test samples",
@@ -299,60 +288,44 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "ROC-AUC macro": "Macro ROC-AUC",
     "Valore": "Value",
     "Classificatore": "Classifier",
-    "Balanced accuracy PGM": "PGM balanced accuracy",
-    "Differenza PGM − confronto": "PGM − comparator difference",
-    "Differenza media PGM − confronto": "Mean PGM − comparator difference",
-    "Intervallo bootstrap 95%": "95% bootstrap interval",
-    "Intervallo appaiato 95%": "95% paired interval",
+    "Classificatori standard da confrontare con il PGM": (
+        "Standard classifiers to compare with the PGM"
+    ),
+    "Ripristina la selezione predefinita": "Restore the default selection",
+    "Dimensioni e fattibilità": "Size and feasibility",
+    "Avvia confronto": "Run comparison",
+    "PGM migliore": "PGM better",
+    "Non distinguibile": "Not distinguishable",
+    "Classico migliore": "Classical better",
+    "Verdetto": "Verdict",
+    "riferimento": "reference",
+    "Famiglia": "Family",
+    "Note": "Notes",
+    "Scarica CSV": "Download CSV",
+    "#### 1 · Classifica": "#### 1 · Leaderboard",
+    "#### 2 · Differenze rispetto al PGM": "#### 2 · Differences from the PGM",
+    "#### 3 · Tutte le metriche": "#### 3 · All metrics",
+    "Ordinata per balanced accuracy media sui seed. Un verdetto “migliore” richiede che l'intervallo di confidenza della differenza non contenga lo zero.": (
+        "Sorted by mean balanced accuracy over the seeds. A “better” verdict "
+        "requires the confidence interval of the difference to exclude zero."
+    ),
+    "Media sui seed. Il colore è normalizzato per colonna: più scuro vuol dire migliore su quella metrica. Precision, recall, F1 e ROC-AUC sono medie macro sulle classi.": (
+        "Mean over the seeds. Colour is normalised per column: darker means "
+        "better on that metric. Precision, recall, F1 and ROC-AUC are macro "
+        "averages over the classes."
+    ),
+    "Dettagli per seed e tuning": "Seed and tuning details",
+    "**Balanced accuracy per seed**": "**Balanced accuracy by seed**",
+    "Nessun classificatore ha prodotto risultati: il confronto non è disponibile.": (
+        "No classifier produced results: the comparison is not available."
+    ),
     "Numero di seed": "Number of seeds",
-    "Risultati per ciascun seed": "Results for each seed",
     "Backend PGM": "PGM backend",
-    "Balanced accuracy confronto": "Comparator balanced accuracy",
-    "Matrici di confusione e tuning del classificatore sul seed di riferimento": (
-        "Confusion matrices and classifier tuning on the reference seed"
-    ),
     "Dettaglio della valutazione multi-seed": "Multi-seed evaluation details",
-    "Matrici di confusione e tuning del classificatore": (
-        "Confusion matrices and classifier tuning"
-    ),
-    "Fold di tuning": "Tuning folds",
     "Balanced accuracy di validazione": "Validation balanced accuracy",
-    "Parametri selezionati": "Selected parameters",
-    "Tempo fit e tuning (s)": "Fit and tuning time (s)",
-    "Encoding PGM": "PGM encoding",
-    "Fattore t PGM": "PGM factor t",
     "Configurazione predefinita": "Default configuration",
-    "Dataset completati": "Completed datasets",
-    "Vittorie PGM": "PGM wins",
     "Pareggi / non conclusivi": "Ties / inconclusive",
-    "Pareggio": "Tie",
-    "Vincitore": "Winner",
     "#### Matrice WIN / TIE / LOSS": "#### WIN / TIE / LOSS matrix",
-    "Risultati non conclusivi": "Inconclusive results",
-    "Non conclusivo": "Inconclusive",
-    "Pareggio esatto": "Exact tie",
-    "Vittoria PGM confermata": "Confirmed PGM win",
-    "#### Confronto quantitativo WIN / LOSS": (
-        "#### Quantitative WIN / LOSS comparison"
-    ),
-    "PGM — balanced accuracy": "PGM — balanced accuracy",
-    "Differenza PGM − confronto (IC 95%)": (
-        "PGM − comparator difference (95% CI)"
-    ),
-    "Seed favorevoli PGM / confronto": "Seeds favoring PGM / comparator",
-    "Esito statistico": "Statistical outcome",
-    "Seed PGM superiore": "Seeds with higher PGM score",
-    "Seed esattamente uguali": "Seeds with exactly equal scores",
-    "Percentuale dei seed": "Percentage of seeds",
-    "PGM superiore": "PGM higher",
-    "Esattamente uguali": "Exactly equal",
-    "Limite inferiore IC 95%": "95% CI lower bound",
-    "Limite superiore IC 95%": "95% CI upper bound",
-    "Seed PGM superiore (%)": "Seeds with higher PGM score (%)",
-    "Seed confronto superiore (%)": "Seeds with higher comparator score (%)",
-    "Risultati completi per dataset": "Complete results by dataset",
-    "Preparazione del full comparison...": "Preparing full comparison...",
-    "Full comparison completato.": "Full comparison completed.",
     "Reti neurali": "Neural networks",
     "Ensemble": "Ensemble",
     "Bayesiani": "Bayesian",
@@ -384,11 +357,6 @@ EXACT_TRANSLATIONS: dict[str, str] = {
     "Albero decisionale": "Decision Tree",
     "Ridge Classifier": "Ridge Classifier",
     "Metrica": "Metric",
-    "Tempo predizione (s)": "Prediction time (s)",
-    "Differenza balanced accuracy PGM − confronto (punti %)": (
-        "PGM − comparator balanced-accuracy difference (pp)"
-    ),
-    "**PGM — % per classe reale**": "**PGM — % by actual class**",
     "Dimensione ridotta": "Reduced dimension",
     "Qubit sistema": "System qubits",
     "Qubit esito": "Outcome qubits",
@@ -797,7 +765,6 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("Ogni classe deve avere almeno", "Each class must have at least"),
     ("campioni per gli split stratificati. Classi insufficienti:", "samples for stratified splits. Classes with insufficient samples:"),
     ("Il dataset è troppo piccolo per una valutazione train/test affidabile.", "The dataset is too small for a reliable train/test evaluation."),
-    ("Confronto non avviato: la rappresentazione esatta supera il budget computazionale selezionato.", "Comparison not started: the exact representation exceeds the selected computation budget."),
     ("Le etichette del target non possono superare 120 caratteri.", "Target labels cannot exceed 120 characters."),
     ("Disattivata per impostazione predefinita: il PGM usa tutte le feature. Se la attivi, scegli tu quante componenti mantenere; la PCA viene appresa esclusivamente sul training set di ciascun seed.", "Disabled by default: the PGM uses every feature. If enabled, you choose how many components to retain; PCA is fitted exclusively on each seed's training set."),
     ("Ogni seed genera un nuovo split stratificato. Sono riportate media e deviazione standard; nessun seed viene scartato.", "Each seed creates a new stratified split. Mean and standard deviation are reported; no seed is discarded."),
@@ -816,14 +783,6 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("Valutazione PGM su", "PGM evaluation across"),
     ("seed in corso...", "seeds in progress..."),
     ("Nel confronto, PGM indica la configurazione scelta automaticamente sul training set (encoding e, se applicabile, fattore t). c-PGM, k-PGM e r-PGM hanno la stessa decisione teorica; il calcolo usa il backend esatto meno oneroso tra r-PGM, k-PGM con feature esplicite e k-PGM denso, senza riduzione automatica delle feature.", "In this comparison, PGM denotes the configuration selected automatically on training data (encoding and, when applicable, factor t). c-PGM, k-PGM, and r-PGM have the same theoretical decision; computation uses the least expensive exact backend among r-PGM, k-PGM with explicit features, and dense k-PGM, without automatic feature reduction."),
-    ("Confronto appaiato su", "Paired comparison across"),
-    ("Il confronto corrente usa", "The current comparison uses"),
-    ("seed e fino a 3 fold di tuning interni per ciascun training set. Il full comparison usa gli stessi seed e 2 fold per contenere i tempi; i download OpenML sono memorizzati in cache.", "seeds and up to 3 internal tuning folds for each training set. The full comparison uses the same seeds and 2 folds to limit runtime; OpenML downloads are cached."),
-    ("L'intervallo appaiato multi-seed della differenza di balanced accuracy è interamente positivo.", "The paired multi-seed interval for the balanced-accuracy difference is entirely positive."),
-    ("L'intervallo appaiato multi-seed della differenza di balanced accuracy è interamente negativo.", "The paired multi-seed interval for the balanced-accuracy difference is entirely negative."),
-    ("l'intervallo appaiato della differenza include zero, quindi non viene dichiarato un vincitore.", "the paired interval for the difference includes zero, so no winner is declared."),
-    ("Media ± deviazione standard su", "Mean ± standard deviation over"),
-    ("split stratificati appaiati. Ogni modello è ottimizzato esclusivamente sul training del relativo seed; nessun risultato viene scartato.", "paired stratified splits. Each model is tuned exclusively on the corresponding seed's training set; no result is discarded."),
     ("media ± dev. std.", "mean ± std. dev."),
     ("seed di riferimento", "reference seed"),
     ("Valutazione esterna su", "Outer evaluation over"),
@@ -840,17 +799,6 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("sono stati valutati mediante l'identità esatta delle Gram matrix con", "were evaluated through the exact Gram-matrix identity with"),
     ("senza costruire le rispettive matrici. Gli zeri negli scarti che coinvolgono questi metodi derivano quindi dall'equivalenza matematica, non da tre diagonalizzazioni duplicate.", "without constructing their matrices. Zero discrepancies involving these methods therefore come from mathematical equivalence, not from three duplicate eigendecompositions."),
     ("WIN o LOSS sono assegnati soltanto quando l'intervallo Student-t al 95% delle differenze appaiate tra seed esclude zero; negli altri casi il risultato è TIE. Le celle riportano medie calcolate su tutti i seed.", "WIN or LOSS is assigned only when the 95% Student-t interval of paired seed differences excludes zero; otherwise the result is TIE. Cells report means over all seeds."),
-    ("Una vittoria è confermata soltanto quando l'intervallo Student-t al 95% delle differenze appaiate tra seed esclude zero. 'Non conclusivo' non significa che i risultati sono uguali: indica evidenza insufficiente per dichiarare un vincitore. 'Pareggio esatto' è riservato ai casi in cui le balanced accuracy coincidono su ogni seed entro la tolleranza numerica. Le percentuali mostrano in quanti seed ciascun metodo è risultato superiore.", "A win is confirmed only when the 95% Student-t interval of paired seed differences excludes zero. ‘Inconclusive’ does not mean the results are equal: it means there is insufficient evidence to declare a winner. ‘Exact tie’ is reserved for cases where balanced accuracy matches on every seed within numerical tolerance. Percentages show on how many seeds each method scored higher."),
-    ("Le barre mostrano la differenza media in punti percentuali; il segmento nero è l'intervallo di confidenza appaiato al 95%. Il giallo indica un esito statisticamente non conclusivo; direzione e ampiezza della differenza restano visibili e non vengono chiamate pareggio.", "Bars show the mean difference in percentage points; the black segment is the paired 95% confidence interval. Yellow indicates a statistically inconclusive outcome; the direction and size of the difference remain visible and are not called a tie."),
-    ("Un esito complessivo non conclusivo non è un pareggio: indica che l'intervallo di confidenza della differenza include zero.", "An overall inconclusive outcome is not a tie: it means the confidence interval for the difference includes zero."),
-    ("Confronto split per split:", "Split-by-split comparison:"),
-    ("PGM ottiene una balanced accuracy più alta nel", "PGM has higher balanced accuracy on"),
-    ("e i valori sono esattamente uguali nel", "and the values are exactly equal on"),
-    ("Tra i", "Among the"),
-    ("risultati non conclusivi,", "inconclusive results,"),
-    ("sono pareggi esatti su ogni seed.", "are exact ties on every seed."),
-    ("Vittoria ", "Confirmed "),
-    (" confermata", " win"),
     (" superiore", " higher"),
     ("Nel confronto, PGM indica la configurazione scelta automaticamente sul training set (encoding e, se applicabile, fattore t). c-PGM, k-PGM e r-PGM hanno la stessa decisione teorica; per le metriche viene usata k-PGM.", "In this comparison, PGM denotes the configuration selected automatically on the training set (encoding and, when applicable, factor t). c-PGM, k-PGM, and r-PGM have the same theoretical decision; k-PGM is used to compute the metrics."),
     ("· PGM equivalenti, benchmark statistici e integrazione quantistica protetta", "· equivalent PGMs, statistical benchmarks, and protected quantum integration"),
@@ -874,18 +822,11 @@ PHRASE_TRANSLATIONS: tuple[tuple[str, str], ...] = (
     ("Il confronto sul dataset corrente usa fino a 3 fold di tuning. Il full comparison usa 2 fold per contenere i tempi e include tutti i dataset binari del catalogo; i download OpenML sono memorizzati in cache.", "The current-dataset comparison uses up to 3 tuning folds. The full comparison uses 2 folds to limit runtime and includes every binary dataset in the catalogue; OpenML downloads are cached."),
     ("Training della PGM, tuning del classificatore e bootstrap appaiato in corso...", "Training the PGM, tuning the classifier, and running the paired bootstrap..."),
     ("Le impostazioni del confronto sono cambiate: premi il pulsante per calcolare il nuovo caso.", "Comparison settings have changed; press the button to compute the new case."),
-    ("Le impostazioni del full comparison sono cambiate: premi il pulsante per ricalcolarlo.", "Full-comparison settings have changed; press the button to recompute it."),
-    ("Vincitore: PGM su", "Winner: PGM on"),
-    ("Vincitore:", "Winner:"),
     ("L'intervallo bootstrap appaiato della differenza di balanced accuracy è interamente positivo.", "The paired bootstrap interval for the balanced-accuracy difference is entirely positive."),
     ("L'intervallo bootstrap appaiato della differenza di balanced accuracy è interamente negativo.", "The paired bootstrap interval for the balanced-accuracy difference is entirely negative."),
-    ("Confronto non conclusivo su", "Inconclusive comparison on"),
     ("l'intervallo bootstrap della differenza include zero, quindi non viene dichiarato un vincitore.", "the bootstrap interval for the difference includes zero, so no winner is declared."),
     ("Il vincitore è dichiarato soltanto quando l'intervallo bootstrap stratificato e appaiato al 95% non include zero. Tutte le metriche sono calcolate sul medesimo test set, mai usato per il tuning.", "A winner is declared only when the paired stratified 95% bootstrap interval excludes zero. Every metric is computed on the same test set, which is never used for tuning."),
     ("WIN o LOSS sono assegnati soltanto quando l'intervallo bootstrap appaiato al 95% della differenza di balanced accuracy esclude zero; negli altri casi il risultato è TIE.", "WIN or LOSS is assigned only when the paired 95% bootstrap interval for the balanced-accuracy difference excludes zero; otherwise the result is TIE."),
-    ("Il full comparison non ha prodotto risultati utilizzabili. Consulta i dettagli degli errori.", "The full comparison produced no usable results. Review the error details."),
-    ("Dataset non completati", "Datasets not completed"),
-    ("Vittorie", "Wins"),
     ("Classificatore sconosciuto:", "Unknown classifier:"),
     ("Catalogo dei classificatori incoerente.", "Inconsistent classifier catalogue."),
     ("Nessuna configurazione ha prodotto una validazione finita.", "No configuration produced a finite validation score."),

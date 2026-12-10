@@ -141,7 +141,6 @@ class UploadedDatasetTests(unittest.TestCase):
         self.assertIn('type=["csv", "tsv", "txt", "xlsx"]', source)
         self.assertIn("PRIVATE_DATASET_SESSION_KEY", source)
         self.assertIn("selected_dataset_override", source)
-        self.assertIn("binary_dataset_override", source)
         self.assertIn("dataset_override=dataset_override", source)
         self.assertIn("use_shared_cache=(selected_dataset_override is None)", source)
         self.assertIn("clear_dataset_dependent_session_results", source)
