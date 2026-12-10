@@ -124,6 +124,9 @@ def run_multi_classifier_comparison(
         "key": PGM_KEY,
         "name": "PGM",
         "metric_summary": summarize_metrics(pgm_metric_records),
+        "balanced_accuracy_by_seed": [
+            float(record["balanced_accuracy"]) for record in pgm_metric_records
+        ],
         "class_recall": mean_class_recall(pgm_diagnostics),
         "class_recall_by_seed": [item["recall"] for item in pgm_diagnostics],
         "confusion_by_seed": [item["confusion"] for item in pgm_diagnostics],
@@ -174,6 +177,9 @@ def run_multi_classifier_comparison(
                     metric_records,
                     confidence_level=confidence_level,
                 ),
+                "balanced_accuracy_by_seed": [
+                    float(record["balanced_accuracy"]) for record in metric_records
+                ],
                 "class_recall": mean_class_recall(diagnostics),
                 "class_recall_by_seed": [item["recall"] for item in diagnostics],
                 "confusion_by_seed": [item["confusion"] for item in diagnostics],

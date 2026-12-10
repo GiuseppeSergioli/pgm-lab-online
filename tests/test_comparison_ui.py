@@ -43,19 +43,13 @@ class ComparisonUiTests(unittest.TestCase):
         self.assertIn("Nessuna feature viene ridotta", source)
         self.assertIn('"automaticamente."', source)
 
-    def test_benchmarks_require_their_own_explicit_buttons(self) -> None:
+    def test_benchmark_requires_its_own_explicit_button(self) -> None:
         source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
-        self.assertIn('key="comparison_mode"', source)
         self.assertNotIn('key="standard_comparison_enabled"', source)
-        self.assertIn("if compare_current_clicked:", source)
-        self.assertIn("if full_comparison_clicked:", source)
+        self.assertIn('key="run_multi_classifier_comparison"', source)
         self.assertLess(
             source.index("if compare_current_clicked:"),
-            source.index('st.session_state["selected_classifier_comparison"]'),
-        )
-        self.assertLess(
-            source.index("if full_comparison_clicked:"),
-            source.index('st.session_state["full_binary_comparison"]'),
+            source.index('st.session_state["multi_classifier_comparison"]'),
         )
 
     def test_feature_reduction_is_manual_and_multiseed_is_default(self) -> None:
@@ -68,16 +62,26 @@ class ComparisonUiTests(unittest.TestCase):
         self.assertIn('key="evaluation_seed_count"', source)
         self.assertIn("execute_multiseed_pgm", source)
 
-    def test_full_comparison_distinguishes_inconclusive_from_exact_tie(self) -> None:
+    def test_full_comparison_on_binary_datasets_is_removed(self) -> None:
         source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
 
-        self.assertIn('"Non conclusivo"', source)
-        self.assertIn('"Pareggio esatto"', source)
-        self.assertIn('"pgm_win_rate"', source)
-        self.assertIn('"competitor_win_rate"', source)
-        self.assertIn('"tie_rate"', source)
-        self.assertIn('"ci_lower"', source)
-        self.assertIn('"ci_upper"', source)
+        self.assertNotIn('key="comparison_mode"', source)
+        self.assertNotIn("run_full_binary_comparison", source)
+        self.assertNotIn("full_binary_comparison", source)
+        self.assertNotIn("def render_full_binary_comparison", source)
+        self.assertNotIn('key="standard_classifier_choice"', source)
+
+    def test_comparison_view_has_leaderboard_forest_plot_and_heatmap(self) -> None:
+        source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
+        view = source.split("def render_multi_classifier_comparison(", 1)[1]
+        view = view.split("\ndef ", 1)[0]
+
+        leaderboard = view.index('"#### 1 · Classifica"')
+        forest = view.index('"#### 2 · Differenze rispetto al PGM"')
+        heatmap = view.index('"#### 3 · Tutte le metriche"')
+        self.assertLess(leaderboard, forest)
+        self.assertLess(forest, heatmap)
+        self.assertIn('key="download_multi_comparison_csv"', view)
 
 
 if __name__ == "__main__":

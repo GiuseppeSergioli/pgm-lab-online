@@ -34,7 +34,6 @@ from classifier_benchmark import (
     benchmark_raw_split,
     fit_standard_classifier,
     get_classifier_spec,
-    paired_balanced_accuracy_bootstrap,
 )
 from complexity import (
     human_bytes,
@@ -83,11 +82,14 @@ from i18n import (
     normalize_language,
     translate_text,
 )
-from multi_comparison import pgm_payload_metrics
+from multi_comparison import (
+    PGM_KEY,
+    pgm_payload_metrics,
+    run_multi_classifier_comparison,
+)
 from pgm_core import MethodResult, stable_predictions, symmetric_feature_map
 from robust_evaluation import (
     evaluation_seeds,
-    paired_seed_summary,
     select_payload_backend,
     summarize_metrics,
 )
@@ -386,8 +388,7 @@ PRIVATE_UPLOAD_PARSE_CACHE_KEY = "pgm_private_upload_parse_cache"
 PRIVATE_UPLOAD_WIDGET_NONCE_KEY = "pgm_private_upload_widget_nonce"
 PRIVATE_DATASET_RESULT_KEYS = (
     "last_pgm_run",
-    "selected_classifier_comparison",
-    "full_binary_comparison",
+    "multi_classifier_comparison",
     "native_synthesis_report",
     "certified_optimization",
     "local_quantum_result",
@@ -756,135 +757,6 @@ def requested_feature_count(
 
 def pgm_benchmark_metrics(payload: dict) -> dict[str, float]:
     return pgm_payload_metrics(payload)
-
-
-def compact_comparison_result(
-    payload: dict,
-    standard_result: dict,
-    *,
-    bootstrap_resamples: int,
-    random_seed: int,
-) -> dict:
-    computational_backend = select_payload_backend(payload)
-    pgm_result = payload["results"][computational_backend]
-    bootstrap = paired_balanced_accuracy_bootstrap(
-        payload["y_test"],
-        pgm_result.predictions,
-        standard_result["predictions"],
-        resamples=bootstrap_resamples,
-        random_seed=random_seed,
-    )
-    return {
-        "pgm_metrics": pgm_benchmark_metrics(payload),
-        "standard_metrics": standard_result["metrics"],
-        "bootstrap": bootstrap,
-        "y_test": payload["y_test"],
-        "y_train": payload["y_train"],
-        "pgm_predictions": pgm_result.predictions,
-        "standard_predictions": standard_result["predictions"],
-        "classifier_key": standard_result["classifier_key"],
-        "classifier_name": standard_result["classifier_name"],
-        "best_parameters": standard_result["best_parameters"],
-        "tuning_folds": standard_result["tuning_folds"],
-        "validation_balanced_accuracy": standard_result[
-            "validation_balanced_accuracy"
-        ],
-        "tuning_message": standard_result["tuning_message"],
-        "fit_seconds": standard_result["fit_seconds"],
-        "predict_seconds": standard_result["predict_seconds"],
-        "encoding": payload["encoding"],
-        "rescaling_factor": payload["rescaling_factor"],
-        "base_d": payload["base_d"],
-        "d": payload["d"],
-        "source_used": payload["source_used"],
-        "computational_backend": computational_backend,
-    }
-
-
-def aggregate_seed_comparison(
-    pgm_evaluation: dict,
-    standard_results: list[dict],
-    *,
-    bootstrap_resamples: int,
-    base_seed: int,
-) -> dict:
-    """Combine repeated outer splits and retain one split for diagnostics."""
-
-    payloads = pgm_evaluation["payloads"]
-    if len(payloads) != len(standard_results) or len(payloads) < 2:
-        raise ValueError("Il confronto multi-seed richiede risultati appaiati.")
-    pgm_metric_records = [record["metrics"] for record in pgm_evaluation["records"]]
-    standard_metric_records = [result["metrics"] for result in standard_results]
-    reference = compact_comparison_result(
-        payloads[0],
-        standard_results[0],
-        bootstrap_resamples=bootstrap_resamples,
-        random_seed=base_seed,
-    )
-    reference.update(
-        {
-            "seed_count": len(payloads),
-            "seeds": tuple(pgm_evaluation["seeds"]),
-            "pgm_metric_summary": summarize_metrics(pgm_metric_records),
-            "standard_metric_summary": summarize_metrics(
-                standard_metric_records
-            ),
-            "paired_seed_summary": paired_seed_summary(
-                pgm_metric_records,
-                standard_metric_records,
-            ),
-            "seed_rows": [
-                {
-                    "Seed": int(seed),
-                    "Balanced accuracy PGM": pgm_metrics[
-                        "balanced_accuracy"
-                    ],
-                    "Balanced accuracy confronto": standard_metrics[
-                        "balanced_accuracy"
-                    ],
-                    "Differenza PGM − confronto": (
-                        pgm_metrics["balanced_accuracy"]
-                        - standard_metrics["balanced_accuracy"]
-                    ),
-                    "Backend PGM": pgm_record["computational_backend"],
-                    "Encoding PGM": pgm_record["encoding"],
-                    "Fattore t PGM": pgm_record["rescaling_factor"],
-                }
-                for seed, pgm_record, pgm_metrics, standard_metrics in zip(
-                    pgm_evaluation["seeds"],
-                    pgm_evaluation["records"],
-                    pgm_metric_records,
-                    standard_metric_records,
-                )
-            ],
-        }
-    )
-    return reference
-
-
-def seed_outcome_rates(
-    seed_summary: dict,
-) -> tuple[float, float, float, bool]:
-    """Read seed-level percentages with compatibility for 5.2.1 summaries."""
-
-    count = int(seed_summary["count"])
-    if count < 1:
-        raise ValueError("Il riepilogo non contiene seed validi.")
-    pgm_rate = float(
-        seed_summary.get("pgm_win_rate", seed_summary["pgm_wins"] / count)
-    )
-    competitor_rate = float(
-        seed_summary.get(
-            "competitor_win_rate", seed_summary["competitor_wins"] / count
-        )
-    )
-    tie_rate = float(
-        seed_summary.get("tie_rate", seed_summary["ties"] / count)
-    )
-    exact_tie = bool(
-        seed_summary.get("exact_tie", int(seed_summary["ties"]) == count)
-    )
-    return pgm_rate, competitor_rate, tie_rate, exact_tie
 
 
 def pgm_seed_record(payload: dict, seed: int) -> dict:
@@ -1312,734 +1184,497 @@ def render_execution_result(
     )
 
 
-def render_classifier_comparison(
+DEFAULT_COMPARISON_CLASSIFIERS = (
+    "rbf_svm",
+    "random_forest",
+    "logistic_regression",
+    "knn",
+    "gaussian_nb",
+    "decision_tree",
+)
+COMPARISON_TUNING_FOLDS = 3
+COMPARISON_SELECTION_KEY = "comparison_classifier_keys"
+VERDICT_LABELS = {
+    "pgm": "PGM migliore",
+    "tie": "Non distinguibile",
+    "competitor": "Classico migliore",
+}
+HEATMAP_METRIC_LABELS = {
+    "balanced_accuracy": "Balanced acc.",
+    "accuracy": "Accuratezza",
+    "precision_macro": "Precision",
+    "recall_macro": "Recall",
+    "f1_macro": "F1",
+    "cohen_kappa": "Kappa di Cohen",
+    "matthews_corrcoef": "MCC",
+    "roc_auc": "ROC-AUC",
+}
+VERDICT_COLORS = {
+    "pgm": "#6F42C1",
+    "tie": "#7A8899",
+    "competitor": "#D9661F",
+}
+
+
+def localized_text(italian: str, english: str) -> str:
+    """Pick the text of the current language for dynamic sentences."""
+
+    return english if current_language() == "en" else italian
+
+
+def select_all_comparison_classifiers() -> None:
+    _st.session_state[COMPARISON_SELECTION_KEY] = [
+        spec.key for spec in CLASSIFIER_SPECS
+    ]
+
+
+def restore_default_comparison_classifiers() -> None:
+    _st.session_state[COMPARISON_SELECTION_KEY] = list(
+        DEFAULT_COMPARISON_CLASSIFIERS
+    )
+
+
+def comparison_model_name(entry: dict) -> str:
+    if entry["key"] == PGM_KEY:
+        return "PGM"
+    return translate_text(entry["name"], current_language())
+
+
+def comparison_leaderboard_frame(comparison: dict) -> pd.DataFrame:
+    """Leaderboard with raw numbers, for display and for the CSV export."""
+
+    language = current_language()
+    names = {PGM_KEY: "PGM"} | {
+        entry["key"]: translate_text(entry["name"], language)
+        for entry in comparison["competitors"]
+    }
+    records = []
+    for row in comparison["leaderboard"]:
+        records.append(
+            {
+                "rank": row["rank"],
+                "key": row["key"],
+                "model": names[row["key"]],
+                "balanced_accuracy_mean": row["balanced_accuracy_mean"],
+                "balanced_accuracy_std": row["balanced_accuracy_std"],
+                "difference_pgm_minus_model": row["difference_mean"],
+                "ci95_lower": row["confidence_lower"],
+                "ci95_upper": row["confidence_upper"],
+                "verdict": (
+                    ""
+                    if row["is_pgm"]
+                    else translate_text(VERDICT_LABELS[row["winner"]], language)
+                ),
+            }
+        )
+    return pd.DataFrame(records)
+
+
+def render_multi_classifier_comparison(
     comparison: dict,
     *,
     dataset_display_name: str,
 ) -> None:
-    dataset_display_name = translate_text(
-        dataset_display_name, current_language()
-    )
-    competitor_name = translate_text(
-        comparison["classifier_name"], current_language()
-    )
-    seed_summary = comparison.get("paired_seed_summary")
-    bootstrap = comparison["bootstrap"]
-    decision = seed_summary if seed_summary is not None else bootstrap
-    if decision["winner"] == "pgm":
-        st.success(
-            f"Vincitore: PGM su {dataset_display_name}. L'intervallo appaiato "
-            "multi-seed della differenza di balanced accuracy è interamente positivo."
-        )
-    elif decision["winner"] == "competitor":
-        st.success(
-            f"Vincitore: {competitor_name} su {dataset_display_name}. L'intervallo "
-            "appaiato multi-seed della differenza di balanced accuracy è interamente "
-            "negativo."
-        )
-    else:
-        st.info(
-            f"Confronto non conclusivo su {dataset_display_name}: l'intervallo "
-            "appaiato della differenza include zero, quindi non viene dichiarato "
-            "un vincitore."
-        )
-
-    summary_columns = st.columns(4)
-    if seed_summary is not None:
-        (
-            pgm_seed_win_rate,
-            competitor_seed_win_rate,
-            exact_seed_tie_rate,
-            _,
-        ) = seed_outcome_rates(seed_summary)
-        summary_columns[0].metric(
-            "Balanced accuracy PGM",
-            f"{100.0 * seed_summary['pgm_mean']:.2f}% ± "
-            f"{100.0 * seed_summary['pgm_std']:.2f}",
-        )
-        summary_columns[1].metric(
-            f"Balanced accuracy {competitor_name}",
-            f"{100.0 * seed_summary['competitor_mean']:.2f}% ± "
-            f"{100.0 * seed_summary['competitor_std']:.2f}",
-        )
-        summary_columns[2].metric(
-            "Differenza media PGM − confronto",
-            f"{100.0 * seed_summary['difference_mean']:+.2f} ± "
-            f"{100.0 * seed_summary['difference_std']:.2f} punti %",
-        )
-        summary_columns[3].metric(
-            "Intervallo appaiato 95%",
-            f"[{100.0 * seed_summary['confidence_lower']:+.2f}, "
-            f"{100.0 * seed_summary['confidence_upper']:+.2f}] punti %",
-        )
-        st.caption(
-            f"Media ± deviazione standard su {comparison['seed_count']} split "
-            "stratificati appaiati. Ogni modello è ottimizzato esclusivamente sul "
-            "training del relativo seed; nessun risultato viene scartato."
-        )
-        seed_outcome_rows = [
-            {
-                "Esito": translate_text("PGM superiore", current_language()),
-                "Percentuale": 100.0 * pgm_seed_win_rate,
-                "Gruppo": "seed",
-            },
-            {
-                "Esito": translate_text(
-                    f"{competitor_name} superiore", current_language()
-                ),
-                "Percentuale": 100.0 * competitor_seed_win_rate,
-                "Gruppo": "seed",
-            },
-            {
-                "Esito": translate_text(
-                    "Esattamente uguali", current_language()
-                ),
-                "Percentuale": 100.0 * exact_seed_tie_rate,
-                "Gruppo": "seed",
-            },
-        ]
-        st.vega_lite_chart(
-            pd.DataFrame(seed_outcome_rows),
-            {
-                "mark": {"type": "bar", "cornerRadius": 4},
-                "encoding": {
-                    "x": {
-                        "field": "Percentuale",
-                        "type": "quantitative",
-                        "stack": "zero",
-                        "title": translate_text(
-                            "Percentuale dei seed", current_language()
-                        ),
-                        "scale": {"domain": [0, 100]},
-                    },
-                    "y": {"field": "Gruppo", "axis": None},
-                    "color": {
-                        "field": "Esito",
-                        "type": "nominal",
-                        "scale": {
-                            "domain": [row["Esito"] for row in seed_outcome_rows],
-                            "range": ["#16805B", "#C44949", "#7D8792"],
-                        },
-                        "title": translate_text("Esito", current_language()),
-                    },
-                    "tooltip": [
-                        {"field": "Esito", "type": "nominal"},
-                        {
-                            "field": "Percentuale",
-                            "type": "quantitative",
-                            "format": ".1f",
-                            "title": translate_text(
-                                "Percentuale dei seed", current_language()
-                            ),
-                        },
-                    ],
-                },
-                "height": 48,
-            },
-            width="stretch",
-        )
-        if current_language() == "en":
-            st.caption(
-                f"Split-by-split comparison: PGM has higher balanced accuracy on "
-                f"{100.0 * pgm_seed_win_rate:.1f}% of seeds, "
-                f"{competitor_name} on "
-                f"{100.0 * competitor_seed_win_rate:.1f}%, and the "
-                f"values are exactly equal on "
-                f"{100.0 * exact_seed_tie_rate:.1f}%. An overall "
-                "inconclusive outcome is not a tie: it means the confidence "
-                "interval for the difference includes zero."
-            )
-        else:
-            st.caption(
-                f"Confronto split per split: PGM ottiene una balanced accuracy più "
-                f"alta nel {100.0 * pgm_seed_win_rate:.1f}% dei seed, "
-                f"{competitor_name} nel "
-                f"{100.0 * competitor_seed_win_rate:.1f}% e i valori "
-                f"sono esattamente uguali nel "
-                f"{100.0 * exact_seed_tie_rate:.1f}%. Un esito complessivo "
-                "non conclusivo non è un pareggio: indica che l'intervallo di "
-                "confidenza della differenza include zero."
-            )
-    else:
-        summary_columns[0].metric(
-            "Balanced accuracy PGM",
-            f"{100.0 * bootstrap['pgm_balanced_accuracy']:.2f}%",
-        )
-        summary_columns[1].metric(
-            f"Balanced accuracy {competitor_name}",
-            f"{100.0 * bootstrap['competitor_balanced_accuracy']:.2f}%",
-        )
-        summary_columns[2].metric(
-            "Differenza PGM − confronto",
-            f"{100.0 * bootstrap['difference']:+.2f} punti %",
-        )
-        summary_columns[3].metric(
-            "Intervallo bootstrap 95%",
-            f"[{100.0 * bootstrap['confidence_lower']:+.2f}, "
-            f"{100.0 * bootstrap['confidence_upper']:+.2f}] punti %",
-        )
-
-    metric_rows: list[dict] = []
-    chart_rows: list[dict] = []
-    for metric_key, metric_label in METRIC_LABELS.items():
-        if seed_summary is not None:
-            pgm_stats = comparison["pgm_metric_summary"][metric_key]
-            standard_stats = comparison["standard_metric_summary"][metric_key]
-            pgm_value = float(pgm_stats["mean"])
-            standard_value = float(standard_stats["mean"])
-            pgm_display = (
-                f"{pgm_value:.4f} ± {float(pgm_stats['std']):.4f}"
-                if np.isfinite(pgm_value)
-                else "—"
-            )
-            standard_display = (
-                f"{standard_value:.4f} ± {float(standard_stats['std']):.4f}"
-                if np.isfinite(standard_value)
-                else "—"
-            )
-        else:
-            pgm_value = comparison["pgm_metrics"].get(metric_key, float("nan"))
-            standard_value = comparison["standard_metrics"].get(
-                metric_key, float("nan")
-            )
-            pgm_display = f"{pgm_value:.4f}" if np.isfinite(pgm_value) else "—"
-            standard_display = (
-                f"{standard_value:.4f}"
-                if np.isfinite(standard_value)
-                else "—"
-            )
-        difference = pgm_value - standard_value
-        metric_rows.append(
-            {
-                "Metrica": metric_label,
-                "PGM (media ± dev. std.)": pgm_display,
-                f"{competitor_name} (media ± dev. std.)": standard_display,
-                "Differenza PGM − confronto": (
-                    f"{difference:+.4f}"
-                    if np.isfinite(difference)
-                    else "—"
-                ),
-            }
-        )
-        for classifier_name, value in (
-            ("PGM", pgm_value),
-            (competitor_name, standard_value),
-        ):
-            if np.isfinite(value):
-                chart_rows.append(
-                    {
-                        "metric": translate_text(
-                            metric_label, current_language()
-                        ),
-                        "classifier": translate_text(
-                            classifier_name, current_language()
-                        ),
-                        "value": float(value),
-                    }
-                )
-
-    st.dataframe(
-        pd.DataFrame(metric_rows),
-        hide_index=True,
-        width="stretch",
-    )
-
-    if seed_summary is not None:
-        with st.expander("Risultati per ciascun seed", expanded=False):
-            seed_frame = pd.DataFrame(comparison["seed_rows"])
-            st.dataframe(
-                seed_frame,
-                hide_index=True,
-                width="stretch",
-                column_config={
-                    "Balanced accuracy PGM": st.column_config.NumberColumn(
-                        format="%.4f"
-                    ),
-                    "Balanced accuracy confronto": st.column_config.NumberColumn(
-                        format="%.4f"
-                    ),
-                    "Differenza PGM − confronto": st.column_config.NumberColumn(
-                        format="%+.4f"
-                    ),
-                },
-            )
-    st.vega_lite_chart(
-        pd.DataFrame(chart_rows),
-        {
-            "mark": {"type": "bar", "cornerRadiusEnd": 4},
-            "encoding": {
-                "x": {
-                    "field": "metric",
-                    "type": "nominal",
-                    "title": None,
-                    "axis": {"labelAngle": -30},
-                },
-                "xOffset": {"field": "classifier"},
-                "y": {
-                    "field": "value",
-                    "type": "quantitative",
-                    "title": translate_text("Valore", current_language()),
-                },
-                "color": {
-                    "field": "classifier",
-                    "type": "nominal",
-                    "title": translate_text(
-                        "Classificatore", current_language()
-                    ),
-                    "scale": {
-                        "range": ["#6F42C1", "#00A6A6"],
-                    },
-                },
-                "tooltip": [
-                    {
-                        "field": "metric",
-                        "type": "nominal",
-                        "title": translate_text("Metrica", current_language()),
-                    },
-                    {
-                        "field": "classifier",
-                        "type": "nominal",
-                        "title": translate_text(
-                            "Classificatore", current_language()
-                        ),
-                    },
-                    {
-                        "field": "value",
-                        "type": "quantitative",
-                        "format": ".4f",
-                        "title": translate_text("Valore", current_language()),
-                    },
-                ],
-            },
-            "height": 330,
-        },
-        width="stretch",
-    )
-
-    classes = np.unique(comparison["y_train"])
-    _, pgm_percentages = confusion_frames(
-        comparison["y_test"],
-        comparison["pgm_predictions"],
-        classes,
-    )
-    _, standard_percentages = confusion_frames(
-        comparison["y_test"],
-        comparison["standard_predictions"],
-        classes,
-    )
-    with st.expander(
-        "Matrici di confusione e tuning del classificatore sul seed di riferimento",
-        expanded=False,
-    ):
-        confusion_columns = st.columns(2)
-        with confusion_columns[0]:
-            st.markdown("**PGM — % per classe reale**")
-            st.dataframe(
-                pgm_percentages.map(lambda value: f"{value:.1f}%"),
-                width="stretch",
-            )
-        with confusion_columns[1]:
-            st.markdown(f"**{competitor_name} — % per classe reale**")
-            st.dataframe(
-                standard_percentages.map(lambda value: f"{value:.1f}%"),
-                width="stretch",
-            )
-        st.write(
-            {
-                "Fold di tuning": comparison["tuning_folds"],
-                "Balanced accuracy di validazione": (
-                    comparison["validation_balanced_accuracy"]
-                    if comparison["validation_balanced_accuracy"] is not None
-                    else "Non disponibile"
-                ),
-                "Parametri selezionati": (
-                    comparison["best_parameters"]
-                    if comparison["best_parameters"]
-                    else "Configurazione predefinita"
-                ),
-                "Tempo fit e tuning (s)": comparison["fit_seconds"],
-                "Tempo predizione (s)": comparison["predict_seconds"],
-                "Encoding PGM (seed di riferimento)": (
-                    "Stereografico + encoding in ampiezza"
-                    if comparison["encoding"] == "stereo"
-                    else "Encoding in ampiezza normalizzato"
-                ),
-                "Fattore t PGM (seed di riferimento)": (
-                    comparison["rescaling_factor"]
-                    if comparison["rescaling_factor"] is not None
-                    else "Non applicabile"
-                ),
-            }
-        )
-        if comparison["tuning_message"]:
-            st.warning(comparison["tuning_message"])
-
-
-def render_full_binary_comparison(
-    rows: list[dict],
-    *,
-    competitor_name: str,
-) -> None:
     language = current_language()
-    competitor_name = translate_text(competitor_name, language)
-    pgm_win_label = translate_text("Vittoria PGM confermata", language)
-    competitor_win_label = translate_text(
-        f"Vittoria {competitor_name} confermata", language
-    )
-    inconclusive_label = translate_text("Non conclusivo", language)
-    exact_tie_label = translate_text("Pareggio esatto", language)
-    successful = [row for row in rows if not row.get("error")]
-    failed = [row for row in rows if row.get("error")]
-    if not successful:
-        st.error(
-            "Il full comparison non ha prodotto risultati utilizzabili. "
-            "Consulta i dettagli degli errori."
+    dataset_name = translate_text(dataset_display_name, language)
+    competitors = comparison["competitors"]
+    seed_count = int(comparison["seed_count"])
+    level = int(round(100 * comparison["confidence_level"]))
+    for failure in comparison["failures"]:
+        st.warning(
+            localized_text(
+                f"{translate_text(failure['name'], language)} non è stato "
+                f"valutato: {failure['error']}",
+                f"{translate_text(failure['name'], language)} could not be "
+                f"evaluated: {failure['error']}",
+            )
         )
-        if failed:
-            st.dataframe(pd.DataFrame(failed), hide_index=True, width="stretch")
+    if not competitors:
+        st.error(
+            "Nessun classificatore ha prodotto risultati: il confronto non è "
+            "disponibile."
+        )
         return
 
-    win_count = sum(row["winner"] == "pgm" for row in successful)
-    loss_count = sum(row["winner"] == "competitor" for row in successful)
-    inconclusive_count = sum(row["winner"] == "tie" for row in successful)
-    exact_tie_count = sum(
-        row["winner"] == "tie" and bool(row.get("exact_tie", False))
-        for row in successful
+    winners = [entry["paired_seed_summary"]["winner"] for entry in competitors]
+    st.markdown(
+        localized_text(
+            f"Su **{dataset_name}**, su {seed_count} seed appaiati, il PGM è "
+            f"**migliore di {winners.count('pgm')}**, **non distinguibile da "
+            f"{winners.count('tie')}** e **superato da "
+            f"{winners.count('competitor')}** dei {len(competitors)} "
+            "classificatori confrontati.",
+            f"On **{dataset_name}**, over {seed_count} paired seeds, the PGM is "
+            f"**better than {winners.count('pgm')}**, **not distinguishable from "
+            f"{winners.count('tie')}** and **beaten by "
+            f"{winners.count('competitor')}** of the {len(competitors)} "
+            "classifiers compared.",
+        )
     )
 
-    def count_and_percentage(count: int) -> str:
-        return f"{count} ({100.0 * count / len(successful):.1f}%)"
-
-    aggregate_columns = st.columns(4)
-    aggregate_columns[0].metric("Dataset completati", len(successful))
-    aggregate_columns[1].metric(
-        "Vittorie PGM", count_and_percentage(win_count)
+    # 1 · Leaderboard
+    leaderboard = comparison_leaderboard_frame(comparison)
+    title_columns = st.columns([3, 1], vertical_alignment="bottom")
+    with title_columns[0]:
+        st.markdown("#### 1 · Classifica")
+        st.caption(
+            "Ordinata per balanced accuracy media sui seed. Un verdetto "
+            "“migliore” richiede che l'intervallo di confidenza della differenza "
+            "non contenga lo zero."
+        )
+    with title_columns[1]:
+        st.download_button(
+            "Scarica CSV",
+            data=leaderboard.to_csv(index=False).encode("utf-8"),
+            file_name=localized_filename(
+                "confronto_classificatori.csv", "classifier_comparison.csv"
+            ),
+            mime="text/csv",
+            key="download_multi_comparison_csv",
+            width="stretch",
+        )
+    column_model = translate_text("Classificatore", language)
+    column_balanced = localized_text(
+        "Balanced accuracy (media ± dev. std.)",
+        "Balanced accuracy (mean ± std. dev.)",
     )
-    aggregate_columns[2].metric(
-        f"Vittorie {competitor_name}", count_and_percentage(loss_count)
+    column_difference = localized_text(
+        f"Δ PGM − classificatore [IC {level}%]",
+        f"Δ PGM − classifier [{level}% CI]",
     )
-    aggregate_columns[3].metric(
-        "Risultati non conclusivi",
-        count_and_percentage(inconclusive_count),
-    )
-    if exact_tie_count:
-        if language == "en":
-            st.caption(
-                f"Among the {inconclusive_count} inconclusive results, "
-                f"{exact_tie_count} are exact ties on every seed."
-            )
-        else:
-            st.caption(
-                f"Tra i {inconclusive_count} risultati non conclusivi, "
-                f"{exact_tie_count} sono pareggi esatti su ogni seed."
-            )
-
-    matrix_records = []
-    detail_records = []
-    chart_records = []
-    outcome_state_by_dataset: dict[str, str] = {}
-    for row in successful:
-        dataset_name = translate_text(row["dataset"], language)
-        pgm_seed_rate = float(row.get("pgm_win_rate", 0.0))
-        competitor_seed_rate = float(row.get("competitor_win_rate", 0.0))
-        exact_seed_tie_rate = float(row.get("tie_rate", 0.0))
-        if row["winner"] == "pgm":
-            outcome = pgm_win_label
-            outcome_state = "pgm"
-        elif row["winner"] == "competitor":
-            outcome = competitor_win_label
-            outcome_state = "competitor"
-        elif bool(row.get("exact_tie", False)):
-            outcome = exact_tie_label
-            outcome_state = "exact_tie"
-        else:
-            outcome = inconclusive_label
-            outcome_state = "inconclusive"
-        outcome_state_by_dataset[dataset_name] = outcome_state
-
-        pgm_display = (
-            f"{100.0 * row['pgm_balanced_accuracy']:.2f}% ± "
-            f"{100.0 * row['pgm_balanced_accuracy_std']:.2f}%"
-        )
-        competitor_display = (
-            f"{100.0 * row['competitor_balanced_accuracy']:.2f}% ± "
-            f"{100.0 * row['competitor_balanced_accuracy_std']:.2f}%"
-        )
-        difference_display = (
-            f"{100.0 * row['difference']:+.2f} pp · "
-            f"IC [{100.0 * row['confidence_lower']:+.2f}, "
-            f"{100.0 * row['confidence_upper']:+.2f}]"
-        )
-        seed_display = (
-            f"PGM {100.0 * pgm_seed_rate:.1f}% · "
-            f"{competitor_name} {100.0 * competitor_seed_rate:.1f}% · "
-            f"= {100.0 * exact_seed_tie_rate:.1f}%"
-        )
-        matrix_records.append(
+    column_verdict = translate_text("Verdetto", language)
+    display_rows = []
+    for record in leaderboard.to_dict("records"):
+        is_pgm = record["key"] == PGM_KEY
+        display_rows.append(
             {
-                "Dataset": dataset_name,
-                "PGM — balanced accuracy": pgm_display,
-                f"{competitor_name} — balanced accuracy": competitor_display,
-                "Differenza PGM − confronto (IC 95%)": difference_display,
-                "Seed favorevoli PGM / confronto": seed_display,
-                "Esito statistico": outcome,
+                "#": int(record["rank"]),
+                column_model: record["model"],
+                column_balanced: (
+                    f"{record['balanced_accuracy_mean']:.3f} ± "
+                    f"{record['balanced_accuracy_std']:.3f}"
+                ),
+                column_difference: (
+                    translate_text("riferimento", language)
+                    if is_pgm
+                    else f"{record['difference_pgm_minus_model']:+.3f} "
+                    f"[{record['ci95_lower']:+.3f}, {record['ci95_upper']:+.3f}]"
+                ),
+                column_verdict: record["verdict"],
             }
         )
-        detail_records.append(
-            {
-                "Dataset": dataset_name,
-                "Balanced accuracy PGM": pgm_display,
-                f"Balanced accuracy {competitor_name}": competitor_display,
-                "Differenza PGM − confronto": (
-                    f"{100.0 * row['difference']:+.2f} ± "
-                    f"{100.0 * row['difference_std']:.2f} punti %"
-                ),
-                "Intervallo appaiato 95%": (
-                    f"[{100.0 * row['confidence_lower']:+.2f}, "
-                    f"{100.0 * row['confidence_upper']:+.2f}] punti %"
-                ),
-                "Numero di seed": row["seed_count"],
-                "Seed PGM superiore": f"{100.0 * pgm_seed_rate:.1f}%",
-                f"Seed {competitor_name} superiore": (
-                    f"{100.0 * competitor_seed_rate:.1f}%"
-                ),
-                "Seed esattamente uguali": (
-                    f"{100.0 * exact_seed_tie_rate:.1f}%"
-                ),
-                "Esito statistico": outcome,
-                "Encoding PGM": (
-                    "Stereografico + encoding in ampiezza"
-                    if row["encoding"] == "stereo"
-                    else "Encoding in ampiezza normalizzato"
-                ),
-                "Fattore t PGM": (
-                    "—"
-                    if row["rescaling_factor"] is None
-                    else f"{row['rescaling_factor']:g}"
-                ),
-            }
+    display_frame = pd.DataFrame(display_rows)
+    verdict_colors = {
+        translate_text(label, language): VERDICT_COLORS[key]
+        for key, label in VERDICT_LABELS.items()
+    }
+
+    def highlight_pgm(row: pd.Series) -> list[str]:
+        if row[column_model] == "PGM":
+            return ["background-color: #F1EBFB; font-weight: 600"] * len(row)
+        return [""] * len(row)
+
+    styled = (
+        display_frame.style.apply(highlight_pgm, axis=1)
+        .map(
+            lambda value: (
+                f"color: {verdict_colors[value]}; font-weight: 600"
+                if value in verdict_colors
+                else ""
+            ),
+            subset=[column_verdict],
         )
-        chart_records.append(
-            {
-                "dataset": dataset_name,
-                "delta": 100.0 * row["difference"],
-                "ci_lower": 100.0 * row["confidence_lower"],
-                "ci_upper": 100.0 * row["confidence_upper"],
-                "pgm_seed_rate": 100.0 * pgm_seed_rate,
-                "competitor_seed_rate": 100.0 * competitor_seed_rate,
-                "outcome": outcome,
-            }
-        )
+    )
+    st.dataframe(styled, hide_index=True, width="stretch")
 
-    st.markdown("#### Confronto quantitativo WIN / LOSS")
-    matrix = localize_dataframe(
-        pd.DataFrame(matrix_records).set_index("Dataset"), language
-    )
-    matrix.index.name = translate_text("Dataset", language)
-
-    green_style = (
-        "background-color: #d9f2e6; color: #155d3a; font-weight: 700"
-    )
-    red_style = (
-        "background-color: #fde2e2; color: #8a1c1c; font-weight: 700"
-    )
-    amber_style = (
-        "background-color: #fff1cc; color: #795400; font-weight: 700"
-    )
-    gray_style = (
-        "background-color: #edf1f7; color: #42526b; font-weight: 700"
-    )
-
-    def matrix_row_colors(row: pd.Series) -> list[str]:
-        state = outcome_state_by_dataset.get(str(row.name), "inconclusive")
-        styles = [""] * len(row)
-        if state == "pgm":
-            styles[0], styles[1] = green_style, red_style
-            styles[2], styles[4] = green_style, green_style
-        elif state == "competitor":
-            styles[0], styles[1] = red_style, green_style
-            styles[2], styles[4] = red_style, red_style
-        elif state == "exact_tie":
-            styles = [gray_style] * len(row)
-        else:
-            styles[2], styles[4] = amber_style, amber_style
-        return styles
-
-    st.dataframe(
-        matrix.style.apply(matrix_row_colors, axis=1),
-        width="stretch",
-    )
+    # 2 · Differences against the PGM
+    st.markdown("#### 2 · Differenze rispetto al PGM")
     st.caption(
-        "Una vittoria è confermata soltanto quando l'intervallo Student-t al 95% "
-        "delle differenze appaiate tra seed esclude zero. 'Non conclusivo' non "
-        "significa che i risultati sono uguali: indica evidenza insufficiente per "
-        "dichiarare un vincitore. 'Pareggio esatto' è riservato ai casi in cui le "
-        "balanced accuracy coincidono su ogni seed entro la tolleranza numerica. "
-        "Le percentuali mostrano in quanti seed ciascun metodo è risultato superiore."
+        localized_text(
+            f"Ogni punto è la differenza media di balanced accuracy PGM − "
+            f"classificatore, la barra è l'intervallo di confidenza al {level}%. "
+            "A destra dello zero è migliore il PGM; una barra che attraversa lo "
+            "zero indica nessuna differenza dimostrata.",
+            f"Each point is the mean balanced-accuracy difference PGM − "
+            f"classifier, the bar is the {level}% confidence interval. Right of "
+            "zero the PGM is better; a bar crossing zero means no demonstrated "
+            "difference.",
+        )
     )
-
-    outcome_domain = [
-        pgm_win_label,
-        competitor_win_label,
-        inconclusive_label,
-        exact_tie_label,
-    ]
-    st.vega_lite_chart(
-        pd.DataFrame(chart_records),
+    forest_rows = [
         {
-            "encoding": {
-                "y": {
-                    "field": "dataset",
-                    "type": "nominal",
-                    "sort": "-x",
-                    "title": None,
-                },
-            },
+            "model": comparison_model_name(entry),
+            "difference": entry["paired_seed_summary"]["difference_mean"],
+            "lower": entry["paired_seed_summary"]["confidence_lower"],
+            "upper": entry["paired_seed_summary"]["confidence_upper"],
+            "verdict": translate_text(
+                VERDICT_LABELS[entry["paired_seed_summary"]["winner"]], language
+            ),
+        }
+        for entry in competitors
+    ]
+    forest_rows.sort(key=lambda row: -row["difference"])
+    model_order = [row["model"] for row in forest_rows]
+    verdict_domain = [
+        translate_text(VERDICT_LABELS[key], language) for key in VERDICT_LABELS
+    ]
+    verdict_range = [VERDICT_COLORS[key] for key in VERDICT_LABELS]
+    axis_title = localized_text(
+        "Δ balanced accuracy (PGM − classificatore)",
+        "Δ balanced accuracy (PGM − classifier)",
+    )
+    y_encoding = {
+        "field": "model",
+        "type": "nominal",
+        "sort": model_order,
+        "title": None,
+        "axis": {"labelLimit": 260, "labelFontSize": 13},
+    }
+    color_encoding = {
+        "field": "verdict",
+        "type": "nominal",
+        "title": translate_text("Verdetto", language),
+        "scale": {"domain": verdict_domain, "range": verdict_range},
+        "legend": {"orient": "bottom"},
+    }
+    forest_height = max(140, 40 * len(forest_rows))
+    st.vega_lite_chart(
+        pd.DataFrame(forest_rows),
+        {
+            "height": forest_height,
             "layer": [
                 {
-                    "mark": {"type": "bar", "cornerRadiusEnd": 4},
+                    "mark": {"type": "rule", "strokeWidth": 3},
                     "encoding": {
+                        "y": y_encoding,
                         "x": {
-                            "field": "delta",
+                            "field": "lower",
                             "type": "quantitative",
-                            "title": translate_text(
-                                "Differenza balanced accuracy PGM − confronto (punti %)",
-                                language,
-                            ),
+                            "title": axis_title,
                         },
-                        "color": {
-                            "field": "outcome",
-                            "type": "nominal",
-                            "title": translate_text("Esito statistico", language),
-                            "scale": {
-                                "domain": outcome_domain,
-                                "range": [
-                                    "#16805B",
-                                    "#C44949",
-                                    "#D89C29",
-                                    "#7D8792",
-                                ],
-                            },
-                        },
-                        "tooltip": [
-                            {
-                                "field": "dataset",
-                                "type": "nominal",
-                                "title": translate_text("Dataset", language),
-                            },
-                            {
-                                "field": "delta",
-                                "type": "quantitative",
-                                "format": "+.2f",
-                                "title": translate_text(
-                                    "Differenza PGM − confronto", language
-                                ),
-                            },
-                            {
-                                "field": "ci_lower",
-                                "type": "quantitative",
-                                "format": "+.2f",
-                                "title": translate_text(
-                                    "Limite inferiore IC 95%", language
-                                ),
-                            },
-                            {
-                                "field": "ci_upper",
-                                "type": "quantitative",
-                                "format": "+.2f",
-                                "title": translate_text(
-                                    "Limite superiore IC 95%", language
-                                ),
-                            },
-                            {
-                                "field": "pgm_seed_rate",
-                                "type": "quantitative",
-                                "format": ".1f",
-                                "title": translate_text(
-                                    "Seed PGM superiore (%)", language
-                                ),
-                            },
-                            {
-                                "field": "competitor_seed_rate",
-                                "type": "quantitative",
-                                "format": ".1f",
-                                "title": translate_text(
-                                    "Seed confronto superiore (%)", language
-                                ),
-                            },
-                            {
-                                "field": "outcome",
-                                "type": "nominal",
-                                "title": translate_text(
-                                    "Esito statistico", language
-                                ),
-                            },
-                        ],
-                    },
-                },
-                {
-                    "mark": {
-                        "type": "rule",
-                        "color": "#263247",
-                        "strokeWidth": 2,
-                    },
-                    "encoding": {
-                        "x": {
-                            "field": "ci_lower",
-                            "type": "quantitative",
-                        },
-                        "x2": {"field": "ci_upper"},
+                        "x2": {"field": "upper"},
+                        "color": color_encoding,
                     },
                 },
                 {
                     "mark": {
                         "type": "point",
                         "filled": True,
-                        "size": 55,
-                        "color": "#263247",
+                        "size": 110,
+                        "opacity": 1,
                     },
                     "encoding": {
-                        "x": {
-                            "field": "delta",
-                            "type": "quantitative",
-                        }
+                        "y": y_encoding,
+                        "x": {"field": "difference", "type": "quantitative"},
+                        "color": color_encoding,
+                        "tooltip": [
+                            {"field": "model", "title": column_model},
+                            {
+                                "field": "difference",
+                                "type": "quantitative",
+                                "format": "+.4f",
+                                "title": "Δ",
+                            },
+                            {
+                                "field": "lower",
+                                "type": "quantitative",
+                                "format": "+.4f",
+                                "title": localized_text(
+                                    "IC inferiore", "CI lower"
+                                ),
+                            },
+                            {
+                                "field": "upper",
+                                "type": "quantitative",
+                                "format": "+.4f",
+                                "title": localized_text(
+                                    "IC superiore", "CI upper"
+                                ),
+                            },
+                            {"field": "verdict", "title": column_verdict},
+                        ],
+                    },
+                },
+                {
+                    "data": {"values": [{"zero": 0}]},
+                    "mark": {
+                        "type": "rule",
+                        "color": "#1B2738",
+                        "strokeWidth": 1.5,
+                    },
+                    "encoding": {
+                        "x": {"field": "zero", "type": "quantitative"}
                     },
                 },
             ],
-            "resolve": {"scale": {"color": "shared"}},
-            "height": max(320, 30 * len(successful)),
         },
         width="stretch",
+        height=forest_height + 70,
     )
+
+    # 3 · All metrics
+    st.markdown("#### 3 · Tutte le metriche")
     st.caption(
-        "Le barre mostrano la differenza media in punti percentuali; il segmento "
-        "nero è l'intervallo di confidenza appaiato al 95%. Il giallo indica un "
-        "esito statisticamente non conclusivo; direzione e ampiezza della "
-        "differenza restano visibili e non vengono chiamate pareggio."
+        "Media sui seed. Il colore è normalizzato per colonna: più scuro vuol "
+        "dire migliore su quella metrica. Precision, recall, F1 e ROC-AUC sono "
+        "medie macro sulle classi."
     )
-    with st.expander("Risultati completi per dataset", expanded=False):
-        st.dataframe(
-            pd.DataFrame(detail_records),
-            hide_index=True,
-            width="stretch",
+    entries = [comparison["pgm"], *competitors]
+    order_by_rank = {row["key"]: row["rank"] for row in comparison["leaderboard"]}
+    entries.sort(key=lambda entry: order_by_rank[entry["key"]])
+    metric_labels = [
+        translate_text(HEATMAP_METRIC_LABELS[key], language)
+        for key in METRIC_LABELS
+    ]
+    metric_full_labels = [
+        translate_text(label, language) for label in METRIC_LABELS.values()
+    ]
+    heat_rows = []
+    for metric_key, metric_label, metric_full_label in zip(
+        METRIC_LABELS, metric_labels, metric_full_labels
+    ):
+        values = np.asarray(
+            [
+                float(entry["metric_summary"][metric_key]["mean"])
+                for entry in entries
+            ],
+            dtype=np.float64,
         )
-    if failed:
-        with st.expander(
-            f"Dataset non completati ({len(failed)})", expanded=False
-        ):
-            st.dataframe(
-                pd.DataFrame(
-                    [
-                        {
-                            "Dataset": row["dataset"],
-                            "Errore": row["error"],
-                        }
-                        for row in failed
-                    ]
-                ),
-                hide_index=True,
-                width="stretch",
+        finite = values[np.isfinite(values)]
+        low = float(finite.min()) if finite.size else 0.0
+        high = float(finite.max()) if finite.size else 0.0
+        for entry, value in zip(entries, values):
+            if np.isfinite(value):
+                strength = (value - low) / (high - low) if high > low else 0.5
+                label = f"{value:.3f}"
+            else:
+                strength = None
+                label = "—"
+            heat_rows.append(
+                {
+                    "model": comparison_model_name(entry),
+                    "metric": metric_label,
+                    "metric_full": metric_full_label,
+                    "value": float(value) if np.isfinite(value) else None,
+                    "strength": strength,
+                    "label": label,
+                    "dark": bool(strength is not None and strength > 0.55),
+                }
             )
+    heat_y = {
+        "field": "model",
+        "type": "nominal",
+        "sort": [comparison_model_name(entry) for entry in entries],
+        "title": None,
+        "axis": {"labelLimit": 260, "labelFontSize": 13},
+    }
+    heat_x = {
+        "field": "metric",
+        "type": "nominal",
+        "sort": metric_labels,
+        "title": None,
+        "axis": {
+            "orient": "top",
+            "labelAngle": 0,
+            "labelLimit": 140,
+            "labelOverlap": False,
+            "labelFontSize": 12,
+        },
+    }
+    heat_height = 40 * len(entries)
+    st.vega_lite_chart(
+        pd.DataFrame(heat_rows),
+        {
+            "height": heat_height,
+            "layer": [
+                {
+                    "mark": {"type": "rect", "cornerRadius": 3},
+                    "encoding": {
+                        "x": heat_x,
+                        "y": heat_y,
+                        "color": {
+                            "field": "strength",
+                            "type": "quantitative",
+                            "scale": {
+                                "domain": [0, 1],
+                                "range": ["#F4F0FB", "#5A32A3"],
+                            },
+                            "legend": None,
+                        },
+                        "tooltip": [
+                            {"field": "model", "title": column_model},
+                            {
+                                "field": "metric_full",
+                                "title": translate_text("Metrica", language),
+                            },
+                            {"field": "label", "title": translate_text("Valore", language)},
+                        ],
+                    },
+                },
+                {
+                    "mark": {"type": "text", "fontSize": 13},
+                    "encoding": {
+                        "x": heat_x,
+                        "y": heat_y,
+                        "text": {"field": "label"},
+                        "color": {
+                            "condition": {
+                                "test": "datum.dark",
+                                "value": "#FFFFFF",
+                            },
+                            "value": "#1B2738",
+                        },
+                    },
+                },
+            ],
+        },
+        width="stretch",
+        height=heat_height + 40,
+    )
+
+    with st.expander("Dettagli per seed e tuning", expanded=False):
+        seed_frame = pd.DataFrame(
+            {
+                comparison_model_name(entry): entry["balanced_accuracy_by_seed"]
+                for entry in entries
+            },
+            index=[int(seed) for seed in comparison["seeds"]],
+        )
+        seed_frame.index.name = "Seed"
+        st.markdown("**Balanced accuracy per seed**")
+        st.dataframe(seed_frame.style.format("{:.4f}"), width="stretch")
+        tuning_rows = [
+            {
+                column_model: comparison_model_name(entry),
+                translate_text("Famiglia", language): translate_text(
+                    entry["family"], language
+                ),
+                localized_text(
+                    "Tempo medio fit e tuning (s)", "Mean fit and tuning time (s)"
+                ): round(entry["fit_seconds_mean"], 3),
+                localized_text(
+                    "Parametri scelti (primo seed)", "Selected parameters (first seed)"
+                ): (
+                    json.dumps(entry["best_parameters_by_seed"][0], default=str)
+                    if entry["best_parameters_by_seed"][0]
+                    else translate_text("Configurazione predefinita", language)
+                ),
+                translate_text("Note", language): " ".join(
+                    translate_text(message, language)
+                    for message in entry["tuning_messages"]
+                ),
+            }
+            for entry in competitors
+        ]
+        st.markdown(
+            localized_text(
+                f"**Tuning dei classificatori** ({COMPARISON_TUNING_FOLDS} fold "
+                "interni sul solo training di ogni seed)",
+                f"**Classifier tuning** ({COMPARISON_TUNING_FOLDS} internal folds "
+                "on the training set of each seed only)",
+            )
+        )
+        st.dataframe(pd.DataFrame(tuning_rows), hide_index=True, width="stretch")
 
 
 def render_language_selector() -> None:
@@ -2121,8 +1756,7 @@ APP_PAGES = {
 # Widgets shown on one page only are removed from the session state when another
 # page is displayed; copying their value keeps the choice across pages.
 for _persistent_key, _default_value in (
-    ("comparison_mode", "selected"),
-    ("standard_classifier_choice", CLASSIFIER_SPECS[1].key),
+    (COMPARISON_SELECTION_KEY, list(DEFAULT_COMPARISON_CLASSIFIERS)),
 ):
     _st.session_state[_persistent_key] = _st.session_state.get(
         _persistent_key, _default_value
@@ -2893,327 +2527,139 @@ elif active_page == PAGE_COMPARISON:
         "tra r-PGM, k-PGM con feature esplicite e k-PGM denso, senza riduzione "
         "automatica delle feature."
     )
-    comparison_mode = st.segmented_control(
-        "Tipo di confronto",
-        options=["selected", "binary"],
-        key="comparison_mode",
-        format_func=lambda mode: {
-            "selected": "Dataset selezionato",
-            "binary": "Full comparison sui dataset binari",
-        }[mode],
-    ) or "selected"
-
-    classifier_key = st.selectbox(
-        "Classificatore standard",
+    selected_classifier_keys = st.multiselect(
+        "Classificatori standard da confrontare con il PGM",
         options=[candidate.key for candidate in CLASSIFIER_SPECS],
-        key="standard_classifier_choice",
+        key=COMPARISON_SELECTION_KEY,
         format_func=lambda key: (
             f"{translate_text(get_classifier_spec(key).display_name, current_language())} · "
             f"{translate_text(get_classifier_spec(key).family, current_language())}"
         ),
+        placeholder=localized_text(
+            "Scegli uno o più classificatori", "Choose one or more classifiers"
+        ),
     )
-    classifier_spec = get_classifier_spec(classifier_key)
-    st.caption(classifier_spec.description)
-    st.info(
-        f"Il confronto corrente usa {int(seed_count)} seed e fino a 3 fold di tuning "
-        "interni per ciascun training set. Il full comparison usa gli stessi seed e "
-        "2 fold per contenere i tempi; i download OpenML sono memorizzati in cache."
+    with st.container(horizontal=True, key="comparison_selection_tools"):
+        st.button(
+            localized_text(
+                f"Seleziona tutti ({len(CLASSIFIER_SPECS)})",
+                f"Select all ({len(CLASSIFIER_SPECS)})",
+            ),
+            key="select_all_classifiers",
+            type="tertiary",
+            on_click=select_all_comparison_classifiers,
+        )
+        st.button(
+            "Ripristina la selezione predefinita",
+            key="restore_default_classifiers",
+            type="tertiary",
+            on_click=restore_default_comparison_classifiers,
+        )
+    fit_count = len(selected_classifier_keys) * int(seed_count)
+    st.caption(
+        localized_text(
+            f"{len(selected_classifier_keys)} classificatori × {int(seed_count)} seed "
+            f"= {fit_count} addestramenti, ciascuno con tuning a "
+            f"{COMPARISON_TUNING_FOLDS} fold sul solo training. Il PGM viene "
+            "calcolato una volta sola e i risultati già calcolati restano in cache.",
+            f"{len(selected_classifier_keys)} classifiers × {int(seed_count)} seeds "
+            f"= {fit_count} fits, each tuned with {COMPARISON_TUNING_FOLDS} folds on "
+            "the training set only. The PGM is computed once and results already "
+            "computed stay cached.",
+        )
     )
-    if comparison_mode == "selected":
-        compare_current_clicked = st.button(
-            "Confronta sul dataset selezionato",
-            key="run_selected_dataset_comparison",
-            type="primary",
-            disabled=not classical_run_allowed,
-        )
-        selected_comparison_key = (
-            configuration_key,
-            classifier_key,
-            3,
-        )
-        if compare_current_clicked:
-            try:
-                with st.spinner(
-                    f"Confronto appaiato su {int(seed_count)} seed in corso..."
-                ):
-                    comparison_pgm_evaluation = execute_multiseed_pgm(
-                        selected_key,
-                        copies,
-                        float(test_fraction),
-                        int(random_seed),
-                        int(seed_count),
-                        PRIOR_LABELS[prior_label],
-                        10.0 ** (-int(tolerance_exponent)),
-                        selected_feature_count,
-                        selected_dataset_override,
-                        EXPERIMENT_CACHE_SCHEMA,
-                    )
-                    standard_results: list[dict] = []
-                    for seed, comparison_pgm_payload in zip(
-                        comparison_pgm_evaluation["seeds"],
-                        comparison_pgm_evaluation["payloads"],
-                    ):
-                        (
-                            comparison_X_train_raw,
-                            comparison_y_train,
-                            comparison_X_test_raw,
-                            comparison_y_test,
-                        ) = benchmark_raw_split(
-                            comparison_pgm_payload,
-                            dataset_key=selected_key,
-                            test_fraction=float(test_fraction),
-                            random_seed=int(seed),
-                        )
-                        standard_results.append(
-                            execute_standard_classifier(
-                                comparison_X_train_raw,
-                                comparison_y_train,
-                                comparison_X_test_raw,
-                                comparison_y_test,
-                                classifier_key,
-                                int(seed),
-                                3,
-                                use_shared_cache=(selected_dataset_override is None),
-                            )
-                        )
-                    selected_comparison = aggregate_seed_comparison(
-                        comparison_pgm_evaluation,
-                        standard_results,
-                        bootstrap_resamples=2_000,
-                        base_seed=int(random_seed),
-                    )
-                st.session_state["selected_classifier_comparison"] = {
-                    "key": selected_comparison_key,
-                    "comparison": selected_comparison,
-                }
-                # Same evaluation as the PGM run: it becomes the current run.
-                store_pgm_run(comparison_pgm_evaluation)
-            except Exception as error:
-                st.exception(error)
+    compare_current_clicked = st.button(
+        "Avvia confronto",
+        key="run_multi_classifier_comparison",
+        type="primary",
+        disabled=not classical_run_allowed or not selected_classifier_keys,
+    )
+    multi_comparison_key = (
+        configuration_key,
+        tuple(selected_classifier_keys),
+        COMPARISON_TUNING_FOLDS,
+    )
+    if compare_current_clicked:
+        try:
+            with st.spinner(
+                localized_text(
+                    f"Valutazione del PGM su {int(seed_count)} seed...",
+                    f"Evaluating the PGM over {int(seed_count)} seeds...",
+                )
+            ):
+                comparison_pgm_evaluation = execute_multiseed_pgm(
+                    selected_key,
+                    copies,
+                    float(test_fraction),
+                    int(random_seed),
+                    int(seed_count),
+                    PRIOR_LABELS[prior_label],
+                    10.0 ** (-int(tolerance_exponent)),
+                    selected_feature_count,
+                    selected_dataset_override,
+                    EXPERIMENT_CACHE_SCHEMA,
+                )
+            fit_progress = _st.progress(0.0)
 
-        saved_comparison = st.session_state.get(
-            "selected_classifier_comparison"
-        )
-        if (
-            saved_comparison
-            and saved_comparison["key"] == selected_comparison_key
-        ):
-            render_classifier_comparison(
-                saved_comparison["comparison"],
-                dataset_display_name=spec.display_name,
-            )
-        elif saved_comparison:
-            st.info(
-                "Le impostazioni del confronto sono cambiate: premi il pulsante per "
-                "calcolare il nuovo caso."
-            )
-    else:
-        st.warning(
-            "Il full comparison usa tutti i dataset binari del catalogo: il dataset "
-            "scelto nella barra laterale non viene usato."
-        )
-        full_comparison_clicked = st.button(
-            "Full comparison sui dataset binari",
-            key="run_full_binary_comparison",
-            type="primary",
-        )
-        binary_specs = [dataset for dataset in DATASETS if dataset.classes == 2]
-        if private_dataset is not None and private_dataset["spec"].classes == 2:
-            binary_specs.append(private_dataset["spec"])
-        full_comparison_key = (
-            APP_VERSION,
-            tuple(dataset.key for dataset in binary_specs),
-            classifier_key,
-            copies,
-            feature_mode,
-            int(selected_feature_count),
-            float(test_fraction),
-            int(random_seed),
-            int(seed_count),
-            PRIOR_LABELS[prior_label],
-            int(tolerance_exponent),
-        )
-        if full_comparison_clicked:
-            full_rows: list[dict] = []
-            progress = st.progress(
-                0.0,
-                text=translate_text(
-                    "Preparazione del full comparison...",
-                    current_language(),
-                ),
-            )
-            for dataset_index, binary_spec in enumerate(binary_specs, start=1):
-                progress.progress(
-                    (dataset_index - 1) / len(binary_specs),
-                    text=translate_text(
-                        f"Dataset {dataset_index}/{len(binary_specs)}: "
-                        f"{translate_text(binary_spec.display_name, current_language())}",
-                        current_language(),
+            def report_fit_progress(done: int, total: int, name: str) -> None:
+                fit_progress.progress(
+                    done / max(total, 1),
+                    text=(
+                        localized_text(
+                            f"Addestramento {done + 1}/{total}: "
+                            f"{translate_text(name, current_language())}",
+                            f"Fit {done + 1}/{total}: "
+                            f"{translate_text(name, current_language())}",
+                        )
+                        if name
+                        else localized_text("Confronto completato.", "Comparison completed.")
                     ),
                 )
-                try:
-                    binary_dataset_override = (
-                        (
-                            private_dataset["X"],
-                            private_dataset["y"],
-                            private_dataset["source"],
-                        )
-                        if private_dataset is not None
-                        and binary_spec.key == private_dataset["key"]
-                        else None
-                    )
-                    full_feature_count = requested_feature_count(
-                        raw_feature_count=binary_spec.features,
-                        manual_reduction=manual_feature_reduction,
-                        manual_feature_count=min(
-                            int(manual_feature_count), binary_spec.features
-                        ),
-                    )
-                    full_test_estimate = ceil(
-                        binary_spec.samples * float(test_fraction)
-                    )
-                    full_train_estimate = binary_spec.samples - full_test_estimate
-                    full_backend_dimension = select_backend(
-                        full_train_estimate,
-                        full_test_estimate,
-                        full_feature_count + 1,
-                        copies,
-                        binary_spec.classes,
-                        dense_dimension_limit=SCALABLE_EXPLICIT_DIMENSION_LIMIT,
-                    ).working_dimension
-                    full_peak_bytes = 8 * (
-                        6 * full_backend_dimension**2
-                        + (full_train_estimate + full_test_estimate)
-                        * full_backend_dimension
-                        + full_train_estimate * (full_feature_count + 1)
-                    )
-                    if (
-                        full_backend_dimension > SCALABLE_EXPLICIT_DIMENSION_LIMIT
-                        or full_peak_bytes > int(memory_budget_gib * 1024**3)
-                    ):
-                        raise ValueError(
-                            "Confronto non avviato: la rappresentazione esatta supera "
-                            "il budget computazionale selezionato."
-                        )
-                    full_pgm_evaluation = execute_multiseed_pgm(
-                        binary_spec.key,
-                        copies,
-                        float(test_fraction),
-                        int(random_seed),
-                        int(seed_count),
-                        PRIOR_LABELS[prior_label],
-                        10.0 ** (-int(tolerance_exponent)),
-                        full_feature_count,
-                        binary_dataset_override,
-                        EXPERIMENT_CACHE_SCHEMA,
-                    )
-                    full_standard_results: list[dict] = []
-                    for seed, full_pgm_payload in zip(
-                        full_pgm_evaluation["seeds"],
-                        full_pgm_evaluation["payloads"],
-                    ):
-                        (
-                            full_X_train_raw,
-                            full_y_train,
-                            full_X_test_raw,
-                            full_y_test,
-                        ) = benchmark_raw_split(
-                            full_pgm_payload,
-                            dataset_key=binary_spec.key,
-                            test_fraction=float(test_fraction),
-                            random_seed=int(seed),
-                        )
-                        full_standard_results.append(
-                            execute_standard_classifier(
-                                full_X_train_raw,
-                                full_y_train,
-                                full_X_test_raw,
-                                full_y_test,
-                                classifier_key,
-                                int(seed),
-                                2,
-                                use_shared_cache=(binary_dataset_override is None),
-                            )
-                        )
-                    full_case = aggregate_seed_comparison(
-                        full_pgm_evaluation,
-                        full_standard_results,
-                        bootstrap_resamples=750,
-                        base_seed=int(random_seed),
-                    )
-                    full_seed_summary = full_case["paired_seed_summary"]
-                    (
-                        full_pgm_win_rate,
-                        full_competitor_win_rate,
-                        full_tie_rate,
-                        full_exact_tie,
-                    ) = seed_outcome_rates(full_seed_summary)
-                    full_rows.append(
-                        {
-                            "dataset": binary_spec.display_name,
-                            "dataset_key": binary_spec.key,
-                            "pgm_balanced_accuracy": full_seed_summary["pgm_mean"],
-                            "pgm_balanced_accuracy_std": full_seed_summary["pgm_std"],
-                            "competitor_balanced_accuracy": full_seed_summary[
-                                "competitor_mean"
-                            ],
-                            "competitor_balanced_accuracy_std": full_seed_summary[
-                                "competitor_std"
-                            ],
-                            "difference": full_seed_summary["difference_mean"],
-                            "difference_std": full_seed_summary["difference_std"],
-                            "confidence_lower": full_seed_summary["confidence_lower"],
-                            "confidence_upper": full_seed_summary["confidence_upper"],
-                            "winner": full_seed_summary["winner"],
-                            "seed_count": full_seed_summary["count"],
-                            "pgm_win_rate": full_pgm_win_rate,
-                            "competitor_win_rate": full_competitor_win_rate,
-                            "tie_rate": full_tie_rate,
-                            "exact_tie": full_exact_tie,
-                            "encoding": full_case["encoding"],
-                            "rescaling_factor": full_case[
-                                "rescaling_factor"
-                            ],
-                            "error": "",
-                        }
-                    )
-                except Exception as error:
-                    full_rows.append(
-                        {
-                            "dataset": binary_spec.display_name,
-                            "dataset_key": binary_spec.key,
-                            "error": safe_error_message(error),
-                        }
-                    )
-            progress.progress(
-                1.0,
-                text=translate_text(
-                    "Full comparison completato.",
-                    current_language(),
-                ),
-            )
-            st.session_state["full_binary_comparison"] = {
-                "key": full_comparison_key,
-                "rows": full_rows,
-                "classifier_name": classifier_spec.display_name,
-            }
 
-        saved_full_comparison = st.session_state.get(
-            "full_binary_comparison"
+            multi_comparison = run_multi_classifier_comparison(
+                comparison_pgm_evaluation,
+                selected_classifier_keys,
+                split_for_seed=lambda payload, seed: benchmark_raw_split(
+                    payload,
+                    dataset_key=selected_key,
+                    test_fraction=float(test_fraction),
+                    random_seed=int(seed),
+                ),
+                fit_classifier=lambda X_train, y_train, X_test, y_test, key, seed: (
+                    execute_standard_classifier(
+                        X_train,
+                        y_train,
+                        X_test,
+                        y_test,
+                        key,
+                        int(seed),
+                        COMPARISON_TUNING_FOLDS,
+                        use_shared_cache=(selected_dataset_override is None),
+                    )
+                ),
+                progress=report_fit_progress,
+            )
+            fit_progress.empty()
+            st.session_state["multi_classifier_comparison"] = {
+                "key": multi_comparison_key,
+                "comparison": multi_comparison,
+            }
+            # Same evaluation as the PGM run: it becomes the current run.
+            store_pgm_run(comparison_pgm_evaluation)
+        except Exception as error:
+            st.exception(error)
+
+    saved_comparison = st.session_state.get("multi_classifier_comparison")
+    if saved_comparison and saved_comparison["key"] == multi_comparison_key:
+        render_multi_classifier_comparison(
+            saved_comparison["comparison"],
+            dataset_display_name=spec.display_name,
         )
-        if (
-            saved_full_comparison
-            and saved_full_comparison["key"] == full_comparison_key
-        ):
-            render_full_binary_comparison(
-                saved_full_comparison["rows"],
-                competitor_name=saved_full_comparison["classifier_name"],
-            )
-        elif saved_full_comparison:
-            st.info(
-                "Le impostazioni del full comparison sono cambiate: premi il pulsante "
-                "per ricalcolarlo."
-            )
+    elif saved_comparison:
+        st.info(
+            "Le impostazioni del confronto sono cambiate: premi il pulsante per "
+            "calcolare il nuovo caso."
+        )
 
 elif active_page == PAGE_LAB:
     lab_saved_run = st.session_state.get("last_pgm_run")
@@ -3654,7 +3100,7 @@ if active_page == PAGE_PGM:
         st.info("Le impostazioni sono cambiate: premi il pulsante per calcolare il nuovo caso.")
 
 elif active_page == PAGE_COMPARISON:
-    if current_run_available and comparison_mode == "selected":
+    if current_run_available:
         render_open_lab_link("open_lab_from_comparison")
 elif active_page == PAGE_LAB:
     if current_run_available:
